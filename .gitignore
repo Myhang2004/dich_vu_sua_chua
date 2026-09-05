@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Build output
+dist/
+build/
+frontend/dist/
+backend/dist/
+
+# Generated Prisma Client
+backend/src/generated/prisma/
+
+# Test output
+coverage/
+frontend/coverage/
+backend/coverage/
+
+# Runtime files
+*.log
+logs/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Cache
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.temp

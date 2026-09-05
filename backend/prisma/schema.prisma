@@ -1,0 +1,584 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  CUSTOMER
+  TECHNICIAN
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum TechnicianApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TechnicianWorkingStatus {
+  AVAILABLE
+  BUSY
+  OFFLINE
+}
+
+enum ProficiencyLevel {
+  BASIC
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ServicePriority {
+  NORMAL
+  URGENT
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  MATCHING
+  AWAITING_BOOKING_CONFIRMATION
+  ASSIGNED
+  TRAVELING
+  INSPECTING
+  AWAITING_QUOTE_APPROVAL
+  QUOTE_APPROVED
+  REPAIRING
+  AWAITING_CUSTOMER_CONFIRMATION
+  COMPLETED
+  CANCELLED
+  NO_TECHNICIAN_FOUND
+}
+
+enum RequestImageType {
+  BEFORE_REPAIR
+  DIAGNOSIS
+  AFTER_REPAIR
+}
+
+enum MatchingRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum QuotationStatus {
+  DRAFT
+  PENDING
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum QuotationItemType {
+  PART
+  SERVICE
+  OTHER
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+model User {
+  id              BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  email           String     @unique @db.VarChar(255)
+  phone           String?    @unique @db.VarChar(20)
+  passwordHash    String     @map("password_hash") @db.VarChar(255)
+  fullName        String     @map("full_name") @db.VarChar(150)
+  avatarUrl       String?    @map("avatar_url") @db.VarChar(500)
+  role            UserRole
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.DateTime(3)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.DateTime(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  addresses              CustomerAddress[]
+  technicianProfile      TechnicianProfile?            @relation("TechnicianUser")
+  approvedTechnicians    TechnicianProfile[]           @relation("TechnicianApprover")
+  serviceRequests        ServiceRequest[]              @relation("CustomerRequests")
+  assignedRequests       ServiceRequest[]              @relation("AssignedTechnicianUser")
+  cancelledRequests      ServiceRequest[]              @relation("RequestCancelledBy")
+  uploadedRequestImages  ServiceRequestImage[]
+  createdMatchingConfigs MatchingConfig[]
+  cancelledBookings      Booking[]                     @relation("BookingCancelledBy")
+  customerReviews        Review[]                      @relation("CustomerReviews")
+  technicianReviews      Review[]                      @relation("TechnicianUserReviews")
+  statusChanges          ServiceRequestStatusHistory[]
+
+  @@map("users")
+}
+
+model CustomerAddress {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  customerId   BigInt   @map("customer_id") @db.UnsignedBigInt
+  label        String   @db.VarChar(100)
+  contactName  String   @map("contact_name") @db.VarChar(150)
+  contactPhone String   @map("contact_phone") @db.VarChar(20)
+  addressLine  String   @map("address_line") @db.VarChar(500)
+  ward         String?  @db.VarChar(100)
+  district     String?  @db.VarChar(100)
+  city         String   @db.VarChar(100)
+  latitude     Decimal  @db.Decimal(10, 7)
+  longitude    Decimal  @db.Decimal(10, 7)
+  isDefault    Boolean  @default(false) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer User @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@map("customer_addresses")
+}
+
+model TechnicianProfile {
+  id                BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId            BigInt                   @unique @map("user_id") @db.UnsignedBigInt
+  bio               String?                  @db.Text
+  experienceYears   Int                      @default(0) @map("experience_years") @db.UnsignedInt
+  approvalStatus    TechnicianApprovalStatus @default(PENDING) @map("approval_status")
+  workingStatus     TechnicianWorkingStatus  @default(OFFLINE) @map("working_status")
+  serviceRadiusKm   Decimal                  @default(15) @map("service_radius_km") @db.Decimal(5, 2)
+  baseLatitude      Decimal                  @map("base_latitude") @db.Decimal(10, 7)
+  baseLongitude     Decimal                  @map("base_longitude") @db.Decimal(10, 7)
+  averageRating     Decimal                  @default(0) @map("average_rating") @db.Decimal(3, 2)
+  reviewCount       Int                      @default(0) @map("review_count") @db.UnsignedInt
+  completedJobCount Int                      @default(0) @map("completed_job_count") @db.UnsignedInt
+  maxConcurrentJobs Int                      @default(3) @map("max_concurrent_jobs") @db.UnsignedInt
+  approvedByUserId  BigInt?                  @map("approved_by_user_id") @db.UnsignedBigInt
+  approvedAt        DateTime?                @map("approved_at") @db.DateTime(3)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user              User                 @relation("TechnicianUser", fields: [userId], references: [id], onDelete: Restrict)
+  approvedBy        User?                @relation("TechnicianApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  skills            TechnicianSkill[]
+  schedules         TechnicianSchedule[]
+  timeOffs          TechnicianTimeOff[]
+  matches           TechnicianMatch[]
+  bookings          Booking[]
+  diagnostics       JobDiagnostic[]
+  quotations        Quotation[]
+  repairCompletions RepairCompletion[]
+
+  @@index([approvalStatus, workingStatus])
+  @@map("technician_profiles")
+}
+
+model Skill {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String   @unique @db.VarChar(150)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  technicians     TechnicianSkill[]
+  problemMappings ProblemRequiredSkill[]
+
+  @@map("skills")
+}
+
+model TechnicianSkill {
+  id               BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  technicianId     BigInt           @map("technician_id") @db.UnsignedBigInt
+  skillId          BigInt           @map("skill_id") @db.UnsignedBigInt
+  proficiencyLevel ProficiencyLevel @map("proficiency_level")
+  experienceYears  Int              @default(0) @map("experience_years") @db.UnsignedInt
+  isVerified       Boolean          @default(false) @map("is_verified")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  technician TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  skill      Skill             @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([technicianId, skillId])
+  @@index([skillId, technicianId])
+  @@map("technician_skills")
+}
+
+model TechnicianSchedule {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  technicianId BigInt   @map("technician_id") @db.UnsignedBigInt
+  dayOfWeek    Int      @map("day_of_week") @db.UnsignedTinyInt
+  startTime    DateTime @map("start_time") @db.Time(0)
+  endTime      DateTime @map("end_time") @db.Time(0)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  technician TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+
+  @@index([technicianId, dayOfWeek])
+  @@map("technician_schedules")
+}
+
+model TechnicianTimeOff {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  technicianId BigInt   @map("technician_id") @db.UnsignedBigInt
+  startAt      DateTime @map("start_at") @db.DateTime(3)
+  endAt        DateTime @map("end_at") @db.DateTime(3)
+  reason       String?  @db.VarChar(500)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  technician TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+
+  @@index([technicianId, startAt, endAt])
+  @@map("technician_time_offs")
+}
+
+model DeviceType {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String   @unique @db.VarChar(150)
+  description String?  @db.Text
+  iconUrl     String?  @map("icon_url") @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  problemTypes    ProblemType[]
+  serviceRequests ServiceRequest[]
+
+  @@map("device_types")
+}
+
+model ProblemType {
+  id                       BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  deviceTypeId             BigInt   @map("device_type_id") @db.UnsignedBigInt
+  name                     String   @db.VarChar(200)
+  description              String?  @db.Text
+  estimatedDurationMinutes Int      @map("estimated_duration_minutes") @db.UnsignedInt
+  isActive                 Boolean  @default(true) @map("is_active")
+  createdAt                DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  deviceType      DeviceType             @relation(fields: [deviceTypeId], references: [id], onDelete: Restrict)
+  requiredSkills  ProblemRequiredSkill[]
+  serviceRequests ServiceRequest[]
+
+  @@unique([deviceTypeId, name])
+  @@map("problem_types")
+}
+
+model ProblemRequiredSkill {
+  id               BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  problemTypeId    BigInt   @map("problem_type_id") @db.UnsignedBigInt
+  skillId          BigInt   @map("skill_id") @db.UnsignedBigInt
+  isRequired       Boolean  @default(true) @map("is_required")
+  importanceWeight Decimal  @map("importance_weight") @db.Decimal(5, 4)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  problemType ProblemType @relation(fields: [problemTypeId], references: [id], onDelete: Restrict)
+  skill       Skill       @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([problemTypeId, skillId])
+  @@map("problem_required_skills")
+}
+
+model ServiceRequest {
+  id                       BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  code                     String               @unique @db.VarChar(30)
+  customerId               BigInt               @map("customer_id") @db.UnsignedBigInt
+  deviceTypeId             BigInt               @map("device_type_id") @db.UnsignedBigInt
+  problemTypeId            BigInt               @map("problem_type_id") @db.UnsignedBigInt
+  title                    String               @db.VarChar(200)
+  description              String               @db.Text
+  priority                 ServicePriority      @default(NORMAL)
+  status                   ServiceRequestStatus @default(PENDING)
+  preferredStartAt         DateTime             @map("preferred_start_at") @db.DateTime(3)
+  preferredEndAt           DateTime             @map("preferred_end_at") @db.DateTime(3)
+  estimatedDurationMinutes Int                  @map("estimated_duration_minutes") @db.UnsignedInt
+  contactName              String               @map("contact_name") @db.VarChar(150)
+  contactPhone             String               @map("contact_phone") @db.VarChar(20)
+  addressLine              String               @map("address_line") @db.VarChar(500)
+  ward                     String?              @db.VarChar(100)
+  district                 String?              @db.VarChar(100)
+  city                     String               @db.VarChar(100)
+  latitude                 Decimal              @db.Decimal(10, 7)
+  longitude                Decimal              @db.Decimal(10, 7)
+  assignedTechnicianUserId BigInt?              @map("assigned_technician_user_id") @db.UnsignedBigInt
+  cancelledByUserId        BigInt?              @map("cancelled_by_user_id") @db.UnsignedBigInt
+  cancellationReason       String?              @map("cancellation_reason") @db.VarChar(500)
+  cancelledAt              DateTime?            @map("cancelled_at") @db.DateTime(3)
+  completedAt              DateTime?            @map("completed_at") @db.DateTime(3)
+  createdAt                DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+
+  customer           User                          @relation("CustomerRequests", fields: [customerId], references: [id], onDelete: Restrict)
+  deviceType         DeviceType                    @relation(fields: [deviceTypeId], references: [id], onDelete: Restrict)
+  problemType        ProblemType                   @relation(fields: [problemTypeId], references: [id], onDelete: Restrict)
+  assignedTechnician User?                         @relation("AssignedTechnicianUser", fields: [assignedTechnicianUserId], references: [id], onDelete: Restrict)
+  cancelledBy        User?                         @relation("RequestCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
+  images             ServiceRequestImage[]
+  matchingRuns       MatchingRun[]
+  matches            TechnicianMatch[]
+  bookings           Booking[]
+  diagnostic         JobDiagnostic?
+  quotations         Quotation[]
+  completion         RepairCompletion?
+  review             Review?
+  statusHistory      ServiceRequestStatusHistory[]
+
+  @@index([customerId, status])
+  @@index([assignedTechnicianUserId, status])
+  @@index([problemTypeId, status])
+  @@index([preferredStartAt])
+  @@map("service_requests")
+}
+
+model ServiceRequestImage {
+  id               BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt           @map("service_request_id") @db.UnsignedBigInt
+  imageUrl         String           @map("image_url") @db.VarChar(500)
+  imageType        RequestImageType @map("image_type")
+  uploadedByUserId BigInt           @map("uploaded_by_user_id") @db.UnsignedBigInt
+  createdAt        DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  uploadedBy     User           @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([serviceRequestId, imageType])
+  @@map("service_request_images")
+}
+
+model MatchingConfig {
+  id                  BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  version             Int      @unique @db.UnsignedInt
+  skillWeight         Decimal  @map("skill_weight") @db.Decimal(5, 4)
+  distanceWeight      Decimal  @map("distance_weight") @db.Decimal(5, 4)
+  availabilityWeight  Decimal  @map("availability_weight") @db.Decimal(5, 4)
+  ratingWeight        Decimal  @map("rating_weight") @db.Decimal(5, 4)
+  workloadWeight      Decimal  @map("workload_weight") @db.Decimal(5, 4)
+  maxDistanceKm       Decimal  @default(15) @map("max_distance_km") @db.Decimal(5, 2)
+  minimumReviewCount  Int      @default(10) @map("minimum_review_count") @db.UnsignedInt
+  defaultGlobalRating Decimal  @default(4.5) @map("default_global_rating") @db.Decimal(3, 2)
+  resultLimit         Int      @default(5) @map("result_limit") @db.UnsignedInt
+  isActive            Boolean  @default(false) @map("is_active")
+  createdByUserId     BigInt   @map("created_by_user_id") @db.UnsignedBigInt
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  createdBy User          @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  runs      MatchingRun[]
+
+  @@index([isActive])
+  @@map("matching_configs")
+}
+
+model MatchingRun {
+  id               BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt            @map("service_request_id") @db.UnsignedBigInt
+  matchingConfigId BigInt            @map("matching_config_id") @db.UnsignedBigInt
+  status           MatchingRunStatus @default(RUNNING)
+  candidateCount   Int               @default(0) @map("candidate_count") @db.UnsignedInt
+  summary          Json?
+  failureReason    String?           @map("failure_reason") @db.VarChar(1000)
+  startedAt        DateTime          @default(now()) @map("started_at") @db.DateTime(3)
+  completedAt      DateTime?         @map("completed_at") @db.DateTime(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  matchingConfig MatchingConfig    @relation(fields: [matchingConfigId], references: [id], onDelete: Restrict)
+  matches        TechnicianMatch[]
+
+  @@index([serviceRequestId, createdAt])
+  @@map("matching_runs")
+}
+
+model TechnicianMatch {
+  id                     BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  matchingRunId          BigInt   @map("matching_run_id") @db.UnsignedBigInt
+  serviceRequestId       BigInt   @map("service_request_id") @db.UnsignedBigInt
+  technicianId           BigInt   @map("technician_id") @db.UnsignedBigInt
+  skillScore             Decimal  @map("skill_score") @db.Decimal(5, 2)
+  distanceScore          Decimal  @map("distance_score") @db.Decimal(5, 2)
+  availabilityScore      Decimal  @map("availability_score") @db.Decimal(5, 2)
+  ratingScore            Decimal  @map("rating_score") @db.Decimal(5, 2)
+  workloadScore          Decimal  @map("workload_score") @db.Decimal(5, 2)
+  totalScore             Decimal  @map("total_score") @db.Decimal(5, 2)
+  distanceKm             Decimal  @map("distance_km") @db.Decimal(7, 2)
+  earliestAvailableStart DateTime @map("earliest_available_start") @db.DateTime(3)
+  activeJobCount         Int      @map("active_job_count") @db.UnsignedInt
+  rankPosition           Int      @map("rank_position") @db.UnsignedInt
+  explanation            Json
+  createdAt              DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  matchingRun    MatchingRun       @relation(fields: [matchingRunId], references: [id], onDelete: Restrict)
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  technician     TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  booking        Booking?
+
+  @@unique([matchingRunId, technicianId])
+  @@unique([matchingRunId, rankPosition])
+  @@index([serviceRequestId])
+  @@index([technicianId, totalScore])
+  @@map("technician_matches")
+}
+
+model Booking {
+  id                 BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId   BigInt        @map("service_request_id") @db.UnsignedBigInt
+  technicianId       BigInt        @map("technician_id") @db.UnsignedBigInt
+  technicianMatchId  BigInt?       @unique @map("technician_match_id") @db.UnsignedBigInt
+  status             BookingStatus @default(PENDING)
+  scheduledStartAt   DateTime      @map("scheduled_start_at") @db.DateTime(3)
+  scheduledEndAt     DateTime      @map("scheduled_end_at") @db.DateTime(3)
+  responseDeadlineAt DateTime      @map("response_deadline_at") @db.DateTime(3)
+  respondedAt        DateTime?     @map("responded_at") @db.DateTime(3)
+  rejectionReason    String?       @map("rejection_reason") @db.VarChar(500)
+  cancelledByUserId  BigInt?       @map("cancelled_by_user_id") @db.UnsignedBigInt
+  cancellationReason String?       @map("cancellation_reason") @db.VarChar(500)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceRequest  ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  technician      TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  technicianMatch TechnicianMatch?  @relation(fields: [technicianMatchId], references: [id], onDelete: SetNull)
+  cancelledBy     User?             @relation("BookingCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
+
+  @@index([serviceRequestId, status])
+  @@index([technicianId, status, scheduledStartAt, scheduledEndAt])
+  @@map("bookings")
+}
+
+model JobDiagnostic {
+  id                  BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId    BigInt   @unique @map("service_request_id") @db.UnsignedBigInt
+  technicianId        BigInt   @map("technician_id") @db.UnsignedBigInt
+  diagnosis           String   @db.Text
+  recommendedSolution String   @map("recommended_solution") @db.Text
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  technician     TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  quotations     Quotation[]
+
+  @@map("job_diagnostics")
+}
+
+model Quotation {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt          @map("service_request_id") @db.UnsignedBigInt
+  diagnosticId     BigInt          @map("diagnostic_id") @db.UnsignedBigInt
+  technicianId     BigInt          @map("technician_id") @db.UnsignedBigInt
+  version          Int             @db.UnsignedInt
+  status           QuotationStatus @default(DRAFT)
+  laborCost        Decimal         @default(0) @map("labor_cost") @db.Decimal(12, 2)
+  additionalCost   Decimal         @default(0) @map("additional_cost") @db.Decimal(12, 2)
+  subtotal         Decimal         @default(0) @db.Decimal(12, 2)
+  totalAmount      Decimal         @default(0) @map("total_amount") @db.Decimal(12, 2)
+  note             String?         @db.Text
+  rejectionReason  String?         @map("rejection_reason") @db.VarChar(500)
+  validUntil       DateTime?       @map("valid_until") @db.DateTime(3)
+  submittedAt      DateTime?       @map("submitted_at") @db.DateTime(3)
+  respondedAt      DateTime?       @map("responded_at") @db.DateTime(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  diagnostic     JobDiagnostic     @relation(fields: [diagnosticId], references: [id], onDelete: Restrict)
+  technician     TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+  items          QuotationItem[]
+
+  @@unique([serviceRequestId, version])
+  @@index([serviceRequestId, status])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  quotationId BigInt            @map("quotation_id") @db.UnsignedBigInt
+  itemType    QuotationItemType @map("item_type")
+  name        String            @db.VarChar(200)
+  description String?           @db.VarChar(500)
+  quantity    Decimal           @db.Decimal(10, 2)
+  unit        String            @db.VarChar(50)
+  unitPrice   Decimal           @map("unit_price") @db.Decimal(12, 2)
+  lineTotal   Decimal           @map("line_total") @db.Decimal(12, 2)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+
+  @@index([quotationId])
+  @@map("quotation_items")
+}
+
+model RepairCompletion {
+  id                    BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId      BigInt    @unique @map("service_request_id") @db.UnsignedBigInt
+  technicianId          BigInt    @map("technician_id") @db.UnsignedBigInt
+  workPerformed         String    @map("work_performed") @db.Text
+  completionNote        String?   @map("completion_note") @db.Text
+  warrantyDays          Int       @default(0) @map("warranty_days") @db.UnsignedInt
+  warrantyEndAt         DateTime? @map("warranty_end_at") @db.DateTime(3)
+  technicianCompletedAt DateTime  @map("technician_completed_at") @db.DateTime(3)
+  customerConfirmedAt   DateTime? @map("customer_confirmed_at") @db.DateTime(3)
+  customerFeedback      String?   @map("customer_feedback") @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest    @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  technician     TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Restrict)
+
+  @@map("repair_completions")
+}
+
+model Review {
+  id                BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId  BigInt       @unique @map("service_request_id") @db.UnsignedBigInt
+  customerId        BigInt       @map("customer_id") @db.UnsignedBigInt
+  technicianUserId  BigInt       @map("technician_user_id") @db.UnsignedBigInt
+  rating            Int          @db.UnsignedTinyInt
+  punctualityRating Int?         @map("punctuality_rating") @db.UnsignedTinyInt
+  qualityRating     Int?         @map("quality_rating") @db.UnsignedTinyInt
+  attitudeRating    Int?         @map("attitude_rating") @db.UnsignedTinyInt
+  comment           String?      @db.Text
+  status            ReviewStatus @default(PUBLISHED)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  customer       User           @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Restrict)
+  technician     User           @relation("TechnicianUserReviews", fields: [technicianUserId], references: [id], onDelete: Restrict)
+
+  @@index([technicianUserId, status])
+  @@map("reviews")
+}
+
+model ServiceRequestStatusHistory {
+  id               BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt                @map("service_request_id") @db.UnsignedBigInt
+  fromStatus       ServiceRequestStatus? @map("from_status")
+  toStatus         ServiceRequestStatus  @map("to_status")
+  action           String                @db.VarChar(100)
+  changedByUserId  BigInt?               @map("changed_by_user_id") @db.UnsignedBigInt
+  note             String?               @db.VarChar(1000)
+  metadata         Json?
+  createdAt        DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
+  changedBy      User?          @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([serviceRequestId, createdAt])
+  @@map("service_request_status_histories")
+}
