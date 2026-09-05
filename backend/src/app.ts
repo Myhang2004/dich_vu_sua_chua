@@ -4,6 +4,8 @@ import helmet from "helmet";
 
 import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
+import { errorHandler } from "./middleware/error-handler.js";
+import { notFoundHandler } from "./middleware/not-found.js";
 
 export const app = express();
 
@@ -57,3 +59,6 @@ app.get("/api/v1/health/database", async (_request, response) => {
     });
   }
 });
+
+app.use(notFoundHandler);
+app.use(errorHandler);
