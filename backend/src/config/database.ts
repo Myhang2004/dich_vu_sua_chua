@@ -17,7 +17,7 @@ const adapter = new PrismaMariaDb({
   user: decodeURIComponent(databaseUrl.username),
   password: decodeURIComponent(databaseUrl.password),
   database: databaseName,
-  connectionLimit: 5,
+  connectionLimit: env.DATABASE_CONNECTION_LIMIT,
 });
 
 const globalForPrisma = globalThis as unknown as {

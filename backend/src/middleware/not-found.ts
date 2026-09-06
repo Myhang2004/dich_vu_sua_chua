@@ -3,7 +3,7 @@ import type { RequestHandler } from "express";
 import { AppError } from "../shared/errors/app-error.js";
 
 export const notFoundHandler: RequestHandler = (
-  request,
+  _request,
   _response,
   next,
 ) => {
@@ -11,7 +11,7 @@ export const notFoundHandler: RequestHandler = (
     new AppError(
       404,
       "ROUTE_NOT_FOUND",
-      `Không tìm thấy endpoint ${request.method} ${request.originalUrl}`,
+      "Endpoint không tồn tại",
     ),
   );
 };

@@ -1,64 +1,79 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
-import express from "express";
+import express, { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 
-import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
+import { requestContext } from "./middleware/request-context.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
 
 export const app = express();
+const apiRouter = Router();
 
 app.disable("x-powered-by");
+app.disable("etag");
+app.set("trust proxy", env.TRUST_PROXY ? 1 : false);
 
 app.use(helmet());
+app.use(requestContext);
 
 app.use(
-  cors({
-    origin: env.CORS_ORIGIN,
-    credentials: true,
+  rateLimit({
+    windowMs: env.RATE_LIMIT_WINDOW_MS,
+    limit: env.RATE_LIMIT_MAX,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: {
+        code: "RATE_LIMIT_EXCEEDED",
+        message: "Có quá nhiều yêu cầu. Vui lòng thử lại sau.",
+      },
+    },
   }),
 );
 
-app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || env.CORS_ORIGINS.includes(origin)) {
+        callback(null, true);
+        return;
+      }
 
-app.get("/api/v1/health", (_request, response) => {
+      callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
+    exposedHeaders: ["X-Request-Id", "RateLimit"],
+    maxAge: 600,
+  }),
+);
+
+app.use(cookieParser());
+app.use(express.json({ limit: env.REQUEST_BODY_LIMIT, strict: true }));
+app.use(
+  express.urlencoded({
+    extended: false,
+    limit: env.REQUEST_BODY_LIMIT,
+    parameterLimit: 100,
+  }),
+);
+
+apiRouter.get("/health", (_request, response) => {
   response.status(200).json({
     success: true,
-    message: "Home Repair API is running",
-    data: {
-      environment: env.NODE_ENV,
-      timestamp: new Date().toISOString(),
-    },
+    data: { status: "ok" },
   });
 });
 
-app.get("/api/v1/health/database", async (_request, response) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
+apiRouter.use("/auth", authRouter);
 
-    response.status(200).json({
-      success: true,
-      message: "Database connection is healthy",
-      data: {
-        database: "dich_vu_sua_chua",
-        status: "connected",
-        timestamp: new Date().toISOString(),
-      },
-    });
-  } catch (error) {
-    console.error("Database health check failed:", error);
-
-    response.status(503).json({
-      success: false,
-      error: {
-        code: "DATABASE_UNAVAILABLE",
-        message: "Không thể kết nối tới cơ sở dữ liệu",
-      },
-    });
-  }
-});
+app.use(env.API_PREFIX, apiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

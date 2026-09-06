@@ -2,19 +2,16 @@ import { app } from "./app.js";
 import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
 
-const server = app.listen(env.PORT, () => {
-  console.log(
-    `Home Repair API đang chạy tại http://localhost:${env.PORT}`,
-  );
-
-  console.log(
-    `API health: http://localhost:${env.PORT}/api/v1/health`,
-  );
-
-  console.log(
-    `Database health: http://localhost:${env.PORT}/api/v1/health/database`,
-  );
+const server = app.listen(env.PORT, env.APP_HOST, () => {
+  console.log("Home Repair API đã khởi động", {
+    port: env.PORT,
+    environment: env.NODE_ENV,
+  });
 });
+
+server.requestTimeout = env.SERVER_REQUEST_TIMEOUT_MS;
+server.headersTimeout = env.SERVER_HEADERS_TIMEOUT_MS;
+server.keepAliveTimeout = env.SERVER_KEEP_ALIVE_TIMEOUT_MS;
 
 let isShuttingDown = false;
 

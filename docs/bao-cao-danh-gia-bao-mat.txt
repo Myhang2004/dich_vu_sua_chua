@@ -1,0 +1,170 @@
+BÁO CÁO AUDIT VÀ NÂNG CẤP BẢO MẬT BACKEND
+Ngày đánh giá: 06/09/2026
+Phạm vi: mã nguồn backend hiện có của dự án
+
+============================================================
+1. KẾT LUẬN
+============================================================
+
+VERDICT: YELLOW — CHỈ NÊN DÙNG CHO STAGING/DEMO NỘI BỘ.
+
+Các API xác thực hiện có đã được harden và kiểm thử end-to-end. Chưa thể đánh giá
+toàn hệ thống là production-ready vì các endpoint service-request, booking,
+matching, assignment, quotation và payment chưa tồn tại. Do đó ownership,
+IDOR/BOLA, RBAC theo tài nguyên và race condition đặt lịch/phân công chưa có code
+path thực tế để kiểm chứng. Admin MFA cũng chưa được triển khai; để fail-closed,
+tài khoản ADMIN hiện bị từ chối đăng nhập chỉ bằng mật khẩu.
+
+Không được đổi verdict thành GREEN chỉ dựa vào 38 bài test hiện tại.
+
+============================================================
+2. LỖ HỔNG ĐÃ PHÁT HIỆN VÀ ĐÃ SỬA
+============================================================
+
+[CRITICAL] Auth API chưa có implementation thực tế
+Root cause: controller và routes auth trống, chỉ có schema/utility rời rạc.
+Đã sửa: auth.controller.ts, auth.routes.ts, app.ts, auth.service.ts.
+Kết quả: register/login/refresh/logout/me hoạt động; refresh token không nằm trong JSON.
+
+[CRITICAL] Refresh token chưa có rotation/reuse protection end-to-end
+Đã sửa: chỉ lưu SHA-256 token hash, dùng token family, revoke token cũ, cấp token
+mới cùng family; reuse sẽ revoke cả family, tăng tokenVersion và ghi audit log.
+
+[HIGH] Concurrent refresh trả lỗi 500
+Root cause: MySQL hủy một Serializable transaction với Prisma P2034 khi hai request
+dùng cùng token đồng thời.
+Đã sửa: retry transaction tối đa 3 lần. Test thực tế hiện trả HTTP 200,401; không
+cấp hai phiên và không còn 500.
+
+[HIGH] Mass assignment/privilege escalation khi đăng ký
+Đã sửa: Zod DTO whitelist và mapping field tường minh; public register luôn gán
+CUSTOMER. Test gửi role=ADMIN, status=ACTIVE, tokenVersion=999 vẫn nhận CUSTOMER.
+
+[HIGH] Brute force/account lockout chưa được enforce
+Đã sửa: auth rate limit, failedLoginAttempts, lockedUntil, lỗi generic, reset counter
+khi thành công và audit log. Test đạt ngưỡng rồi dùng đúng mật khẩu vẫn nhận 401.
+
+[HIGH] JWT validation chưa đủ chặt
+Đã sửa: bắt buộc HS256, signature, issuer, audience, expiration, type, subject, jti,
+role, tokenVersion; access/refresh dùng secret khác nhau. Middleware tra lại trạng
+thái, role và tokenVersion từ database. Access token ngắn hạn; ADMIN tối đa 5 phút.
+
+[HIGH] CSRF trên endpoint dùng refresh cookie
+Đã sửa: HttpOnly, SameSite=Strict, Secure bắt buộc ở production; refresh/logout
+kiểm tra Origin allowlist. Origin giả nhận 403. Không chỉ dựa vào CORS.
+
+[MEDIUM] Error/header/config có thể làm lộ thông tin
+Đã sửa: bỏ X-Powered-By/ETag, thêm Helmet/request ID, generic 404/500, xử lý JSON
+sai và payload lớn; health response tối giản, không trả stack/SQL/path/DB name/secret.
+
+[MEDIUM] Cấu hình nhạy cảm/hard-code
+Đã sửa: DB URL, JWT secrets, host/port, origins, cookie, bcrypt, lockout, rate limit
+và timeout đều qua env có Zod validation. Production bắt buộc HTTPS origin và
+Secure cookie. .env bị Git ignore; .env.example chỉ chứa placeholder.
+
+[MEDIUM] Dependency runtime MariaDB cũ
+Đã sửa: override adapter dùng mariadb 3.5.4. Không dùng npm audit fix --force.
+
+============================================================
+3. DATABASE VÀ MIGRATION
+============================================================
+
+Không reset database, không xóa migration cũ. Bốn migration đã apply:
+- 20260905104450_init
+- 20260906080856_add_refresh_tokens
+- 20260906092206_harden_auth_security
+- 20260906095945_add_register_audit_event
+
+Prisma validate: PASS.
+Prisma migrate status: database schema is up to date.
+
+Production phải dùng DB user riêng có quyền tối thiểu, không dùng root XAMPP. Nên
+tách credential migration và runtime; DATABASE_URL lấy từ secret manager/biến môi
+trường nền tảng deploy và tuyệt đối không commit.
+
+============================================================
+4. SECURITY TESTS VÀ KẾT QUẢ
+============================================================
+
+security-smoke.ts: 19 PASS / 0 FAIL
+- headers, request ID, CORS, generic 404, malformed JSON, payload limit
+- global rate limit 429
+- JWT/tampering/type confusion/token hash/admin lifetime
+- bcrypt verification và unique salt
+
+security-integration.ts: 19 PASS / 0 FAIL trên HTTP API + MySQL thật
+- register, mass assignment, HttpOnly/SameSite cookie
+- /me, missing/malformed JWT
+- CSRF Origin
+- refresh rotation, reuse detection và family invalidation
+- chống login enumeration, brute-force lockout
+- logout/revocation
+- concurrent refresh = 200,401
+- sai issuer, audience, expiry và token type
+
+Integration test tự tạo user prefix security-* và dọn dữ liệu trong finally.
+
+Lệnh chạy lại:
+  npm run typecheck
+  npm run build
+  npm run security:integration
+  $env:SECURITY_TEST_BASE_URL="http://127.0.0.1:3000"
+  npm run security:smoke
+  npx prisma validate
+  npx prisma migrate status
+
+============================================================
+5. RỦI RO CÒN LẠI — CHƯA ĐƯỢC ĐÁNH DẤU DONE
+============================================================
+
+[CRITICAL] Ownership/IDOR/BOLA chưa thể kiểm chứng
+Chưa có resource route/controller/service. Khi xây từng module phải enforce
+ownership server-side và test chéo Customer A/B, Technician A/B trước khi merge.
+
+[CRITICAL] Race condition nghiệp vụ chưa thể kiểm chứng
+Chưa có code đặt lịch/phân công/status transition. Cần transaction, conditional
+update/unique constraint/idempotency phù hợp và concurrency test thật.
+
+[HIGH] Admin MFA chưa triển khai
+Hiện ADMIN bị chặn password-only (fail-closed), nên chưa có đường đăng nhập Admin.
+Trước production cần TOTP/WebAuthn, recovery code hash, MFA challenge ngắn hạn,
+secure provisioning và audit MFA success/failure. Không mở lại password-only.
+
+[HIGH] Chưa có password change/forgot/reset
+Cần reset token random một lần, chỉ lưu hash, TTL ngắn, revoke session/tokenVersion
+sau đổi mật khẩu, response chống enumeration và rate limit riêng.
+
+[HIGH] RBAC chưa có bằng chứng trên endpoint nghiệp vụ
+authenticate() và requireRole() đã có, nhưng chưa có resource endpoint để thực hiện
+đầy đủ ma trận Customer/Technician/Admin 401/403.
+
+[MEDIUM] Rate limit dùng memory store
+Chỉ phù hợp một instance. Nhiều instance cần Redis/shared store, policy theo IP và
+account, monitoring/alert.
+
+[MEDIUM] npm audit còn dependency advisory trong Prisma chain
+Kết quả hiện tại: 5 vulnerabilities (1 moderate, 4 high), liên quan deepmerge-ts và
+mysql2 do Prisma dependency; npm báo mysql2 chưa có fix. Runtime DB dùng adapter
+mariadb 3.5.4 nhưng vẫn phải theo dõi Prisma release/advisory và nâng sau khi test.
+
+[MEDIUM] Local chưa có HTTPS/reverse proxy/secrets manager
+Production cần TLS, TRUST_PROXY đúng số hop, Secure cookie, HTTPS CORS, secret
+rotation, log redaction, backup/restore test và monitoring.
+
+============================================================
+6. ĐIỀU KIỆN ĐỂ ĐẠT GREEN
+============================================================
+
+1. Resource APIs enforce ownership/RBAC tại backend.
+2. PASS đầy đủ IDOR/BOLA và role matrix tests.
+3. Admin MFA và secure admin provisioning.
+4. Change/forgot/reset password an toàn.
+5. Booking/assignment/status transition có concurrency tests.
+6. Shared rate-limit store khi chạy nhiều instance.
+7. HTTPS + non-root least-privilege DB user + secret manager.
+8. Xử lý/accept có thời hạn dependency advisory còn lại.
+9. Pentest trên staging trước khi public Internet.
+
+KẾT LUẬN CUỐI: auth hiện tại đã có bằng chứng end-to-end và các lỗi quan trọng về
+rotation, race, mass assignment, brute force và CSRF đã được sửa. Toàn hệ thống vẫn
+giữ YELLOW cho đến khi các điều kiện GREEN được triển khai và kiểm thử thực tế.

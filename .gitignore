@@ -36,6 +36,7 @@ backend/uploads/*
 
 # Cache
 .cache/
+.npm-cache/
 .vite/
 *.tsbuildinfo
 

@@ -1,7 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 
-import { env } from "../config/env.js";
 import { AppError } from "../shared/errors/app-error.js";
 
 export const errorHandler: ErrorRequestHandler = (
@@ -10,13 +9,50 @@ export const errorHandler: ErrorRequestHandler = (
   response,
   _next,
 ) => {
+  const httpError = error as {
+    status?: number;
+    type?: string;
+  };
+
+  if (httpError.status === 413 || httpError.type === "entity.too.large") {
+    response.status(413).json({
+      success: false,
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Dữ liệu gửi lên vượt quá giới hạn cho phép",
+        requestId: response.locals.requestId,
+      },
+    });
+
+    return;
+  }
+
+  if (error instanceof SyntaxError && httpError.status === 400) {
+    response.status(400).json({
+      success: false,
+      error: {
+        code: "INVALID_JSON",
+        message: "Nội dung JSON không hợp lệ",
+        requestId: response.locals.requestId,
+      },
+    });
+
+    return;
+  }
+
   if (error instanceof AppError) {
+    const safeDetails =
+      error.statusCode < 500 && error.details !== undefined
+        ? { details: error.details }
+        : {};
+
     response.status(error.statusCode).json({
       success: false,
       error: {
         code: error.code,
         message: error.message,
-        details: error.details,
+        ...safeDetails,
+        requestId: response.locals.requestId,
       },
     });
 
@@ -30,22 +66,24 @@ export const errorHandler: ErrorRequestHandler = (
         code: "VALIDATION_ERROR",
         message: "Dữ liệu không hợp lệ",
         details: error.issues,
+        requestId: response.locals.requestId,
       },
     });
 
     return;
   }
 
-  console.error("Unhandled error:", error);
+  console.error("Unhandled request error", {
+    requestId: response.locals.requestId,
+    errorName: error instanceof Error ? error.name : "UnknownError",
+  });
 
   response.status(500).json({
     success: false,
     error: {
       code: "INTERNAL_SERVER_ERROR",
       message: "Đã xảy ra lỗi trong hệ thống",
-      ...(env.NODE_ENV === "development" && error instanceof Error
-        ? { details: error.message }
-        : {}),
+      requestId: response.locals.requestId,
     },
   });
 };
