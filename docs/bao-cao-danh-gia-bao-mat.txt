@@ -9,13 +9,13 @@ Phạm vi: mã nguồn backend hiện có của dự án
 VERDICT: YELLOW — CHỈ NÊN DÙNG CHO STAGING/DEMO NỘI BỘ.
 
 Các API xác thực hiện có đã được harden và kiểm thử end-to-end. Chưa thể đánh giá
-toàn hệ thống là production-ready vì các endpoint service-request, booking,
-matching, assignment, quotation và payment chưa tồn tại. Do đó ownership,
-IDOR/BOLA, RBAC theo tài nguyên và race condition đặt lịch/phân công chưa có code
-path thực tế để kiểm chứng. Admin MFA cũng chưa được triển khai; để fail-closed,
+toàn hệ thống là production-ready vì các endpoint booking, matching, assignment,
+quotation và payment chưa tồn tại. Module service-request đã có ownership/IDOR và
+RBAC cơ bản, nhưng các tài nguyên còn lại chưa có code path thực tế để kiểm chứng.
+Admin MFA cũng chưa được triển khai; để fail-closed,
 tài khoản ADMIN hiện bị từ chối đăng nhập chỉ bằng mật khẩu.
 
-Không được đổi verdict thành GREEN chỉ dựa vào 38 bài test hiện tại.
+Không được đổi verdict thành GREEN chỉ dựa vào các bài test hiện tại.
 
 ============================================================
 2. LỖ HỔNG ĐÃ PHÁT HIỆN VÀ ĐÃ SỬA
@@ -104,6 +104,15 @@ security-integration.ts: 19 PASS / 0 FAIL trên HTTP API + MySQL thật
 
 Integration test tự tạo user prefix security-* và dọn dữ liệu trong finally.
 
+service-request.integration.ts: 12 PASS / 0 FAIL trên HTTP API + MySQL thật
+- bắt buộc xác thực và chỉ Customer được tạo yêu cầu
+- customerId/status/thời lượng do server quyết định
+- chặn mass assignment
+- Customer A/B chống IDOR ở detail và list
+- Technician chưa được giao không đọc được job
+- Admin đọc theo policy
+- validation chặn SQL injection trong path ID
+
 Lệnh chạy lại:
   npm run typecheck
   npm run build
@@ -117,9 +126,10 @@ Lệnh chạy lại:
 5. RỦI RO CÒN LẠI — CHƯA ĐƯỢC ĐÁNH DẤU DONE
 ============================================================
 
-[CRITICAL] Ownership/IDOR/BOLA chưa thể kiểm chứng
-Chưa có resource route/controller/service. Khi xây từng module phải enforce
-ownership server-side và test chéo Customer A/B, Technician A/B trước khi merge.
+[HIGH] Ownership/IDOR/BOLA mới hoàn thiện cho service-request
+GET list/detail và POST create đã enforce ownership/RBAC server-side và có test chéo
+Customer A/B, Technician. Booking, matching, assignment, quotation, review và
+payment vẫn phải áp dụng cùng policy và có test trước khi merge.
 
 [CRITICAL] Race condition nghiệp vụ chưa thể kiểm chứng
 Chưa có code đặt lịch/phân công/status transition. Cần transaction, conditional

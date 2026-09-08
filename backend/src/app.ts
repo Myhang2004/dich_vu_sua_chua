@@ -9,6 +9,7 @@ import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestContext } from "./middleware/request-context.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { serviceRequestRouter } from "./modules/service-request/service-request.routes.js";
 
 export const app = express();
 const apiRouter = Router();
@@ -72,6 +73,7 @@ apiRouter.get("/health", (_request, response) => {
 });
 
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/service-requests", serviceRequestRouter);
 
 app.use(env.API_PREFIX, apiRouter);
 
