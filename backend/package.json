@@ -14,7 +14,9 @@
     "security:integration": "tsx src/scripts/security-integration.ts",
     "test:service-requests": "tsx src/scripts/service-request.integration.ts",
     "seed:catalog": "tsx src/scripts/seed-catalog.ts",
-    "test:catalog": "tsx src/scripts/catalog.integration.ts"
+    "test:catalog": "tsx src/scripts/catalog.integration.ts",
+    "seed:skills": "tsx src/scripts/seed-skills.ts",
+    "test:technicians": "tsx src/scripts/technician.integration.ts"
   },
   "keywords": [],
   "author": "",
