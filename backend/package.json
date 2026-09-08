@@ -12,7 +12,9 @@
     "security:audit": "npm audit --audit-level=high",
     "security:smoke": "tsx src/scripts/security-smoke.ts",
     "security:integration": "tsx src/scripts/security-integration.ts",
-    "test:service-requests": "tsx src/scripts/service-request.integration.ts"
+    "test:service-requests": "tsx src/scripts/service-request.integration.ts",
+    "seed:catalog": "tsx src/scripts/seed-catalog.ts",
+    "test:catalog": "tsx src/scripts/catalog.integration.ts"
   },
   "keywords": [],
   "author": "",

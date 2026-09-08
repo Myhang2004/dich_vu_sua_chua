@@ -10,6 +10,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { requestContext } from "./middleware/request-context.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { serviceRequestRouter } from "./modules/service-request/service-request.routes.js";
+import { adminCatalogRouter, catalogRouter } from "./modules/catalog/catalog.routes.js";
 
 export const app = express();
 const apiRouter = Router();
@@ -74,6 +75,8 @@ apiRouter.get("/health", (_request, response) => {
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/service-requests", serviceRequestRouter);
+apiRouter.use("/catalog", catalogRouter);
+apiRouter.use("/admin/catalog", adminCatalogRouter);
 
 app.use(env.API_PREFIX, apiRouter);
 
