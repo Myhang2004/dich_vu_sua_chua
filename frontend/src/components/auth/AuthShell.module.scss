@@ -1,0 +1,15 @@
+.page { min-height: 100vh; display: grid; grid-template-columns: minmax(430px, 1.08fr) minmax(430px, .92fr); background: #f7faf8; }
+.story { position: relative; overflow: hidden; padding: 42px clamp(42px, 6vw, 96px); color: #fff; background: radial-gradient(circle at 85% 15%, rgba(231,178,88,.28), transparent 28%), linear-gradient(145deg, #0d5947 0%, #123d36 100%); }
+.brand,.mobileBrand { display: flex; align-items: center; gap: 11px; font-size: 22px; font-weight: 800; letter-spacing: -.4px; }
+.logo { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 12px; color: #173f36; background: #f1bd61; }
+.storyContent { position: relative; z-index: 1; max-width: 620px; margin-top: clamp(90px, 15vh, 155px); }
+.eyebrow { color: #f0bd63; font-weight: 700; font-size: 12px; letter-spacing: 1.8px; }
+.story h1 { margin: 21px 0 24px; font-size: clamp(46px, 5vw, 72px); line-height: 1.03; letter-spacing: -3px; }
+.storyContent>p { max-width: 570px; margin: 0; color: rgba(255,255,255,.72); font-size: 17px; line-height: 1.7; }
+.features { display: grid; gap: 23px; margin-top: 48px; }
+.features>div { display: flex; align-items: center; gap: 16px; }
+.features>div>span:first-child { width: 45px; height: 45px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 14px; color: #f4c36e; font-size: 20px; background: rgba(255,255,255,.09); }
+.features strong,.features small { display: block; }.features strong { font-size: 15px; }.features small { margin-top: 3px; color: rgba(255,255,255,.55); }
+.decorOne,.decorTwo { position: absolute; border: 1px solid rgba(255,255,255,.08); border-radius: 50%; }.decorOne { width: 360px; height: 360px; right: -160px; bottom: -140px; }.decorTwo { width: 210px; height: 210px; right: -80px; bottom: -70px; }
+.formSide { display: grid; place-items: center; padding: 42px; }.formWrap { width: min(100%, 430px); }.formWrap h2 { margin: 0 0 9px; color: #183c34; font-size: 34px; letter-spacing: -1px; }.subtitle { margin: 0 0 30px; color: #75817e; line-height: 1.55; }.mobileBrand { display: none; color: #176b52; margin-bottom: 38px; }.footer { margin-top: 34px; text-align: center; color: #a0aaa7; font-size: 12px; }
+@media (max-width: 860px) { .page { grid-template-columns: 1fr; }.story { display: none; }.formSide { min-height: 100vh; padding: 28px 22px; }.mobileBrand { display: flex; }.formWrap h2 { font-size: 30px; } }

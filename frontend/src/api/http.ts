@@ -1,0 +1,30 @@
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import type { ApiFailure, ApiSuccess, SessionData } from '../types/api'
+
+const baseURL = import.meta.env.VITE_API_BASE_URL
+if (!baseURL) throw new Error('Thiếu cấu hình VITE_API_BASE_URL')
+let accessToken: string | null = null
+let refreshPromise: Promise<string> | null = null
+export function setAccessToken(token: string | null) { accessToken = token }
+export const http = axios.create({ baseURL, withCredentials: true, timeout: 15_000, headers: { Accept: 'application/json' } })
+const refreshClient = axios.create({ baseURL, withCredentials: true, timeout: 15_000, headers: { Accept: 'application/json' } })
+
+http.interceptors.request.use((config) => { if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`; return config })
+interface RetryConfig extends InternalAxiosRequestConfig { _retried?: boolean }
+http.interceptors.response.use(undefined, async (error: AxiosError<ApiFailure>) => {
+  const config = error.config as RetryConfig | undefined
+  const isAuthEndpoint = config?.url?.includes('/auth/login') || config?.url?.includes('/auth/register') || config?.url?.includes('/auth/refresh')
+  if (error.response?.status !== 401 || !config || config._retried || isAuthEndpoint) return Promise.reject(error)
+  config._retried = true
+  try {
+    refreshPromise ??= refreshClient.post<ApiSuccess<SessionData>>('/auth/refresh').then((response) => { setAccessToken(response.data.data.accessToken); return response.data.data.accessToken }).finally(() => { refreshPromise = null })
+    config.headers.Authorization = `Bearer ${await refreshPromise}`
+    return http(config)
+  } catch (refreshError) {
+    setAccessToken(null); window.dispatchEvent(new Event('auth:expired')); return Promise.reject(refreshError)
+  }
+})
+export function apiErrorMessage(error: unknown): string {
+  if (axios.isAxiosError<ApiFailure>(error)) return error.response?.data?.error?.message ?? (error.code === 'ECONNABORTED' ? 'Máy chủ phản hồi quá chậm' : 'Không thể kết nối máy chủ')
+  return 'Đã xảy ra lỗi không xác định'
+}

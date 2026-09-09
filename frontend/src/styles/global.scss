@@ -1,0 +1,8 @@
+@import 'leaflet/dist/leaflet.css';
+* { box-sizing: border-box; }
+:root { font-family: Inter, 'Segoe UI', Arial, sans-serif; color: #193b34; background: #f7faf8; font-synthesis: none; text-rendering: optimizeLegibility; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button,input { font: inherit; }
+a { text-decoration: none; }
+.ant-form-item-label>label { font-weight: 650; color: #334e47 !important; }
+.ant-input-affix-wrapper { min-height: 45px; background: #fff; }
