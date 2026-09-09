@@ -395,6 +395,7 @@ model MatchingConfig {
   defaultGlobalRating Decimal  @default(4.5) @map("default_global_rating") @db.Decimal(3, 2)
   resultLimit         Int      @default(5) @map("result_limit") @db.UnsignedInt
   isActive            Boolean  @default(false) @map("is_active")
+  activeKey           Boolean? @unique @map("active_key")
   createdByUserId     BigInt   @map("created_by_user_id") @db.UnsignedBigInt
   createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
@@ -410,6 +411,7 @@ model MatchingRun {
   serviceRequestId BigInt            @map("service_request_id") @db.UnsignedBigInt
   matchingConfigId BigInt            @map("matching_config_id") @db.UnsignedBigInt
   status           MatchingRunStatus @default(RUNNING)
+  activeKey        String?           @unique @map("active_key") @db.VarChar(30)
   candidateCount   Int               @default(0) @map("candidate_count") @db.UnsignedInt
   summary          Json?
   failureReason    String?           @map("failure_reason") @db.VarChar(1000)

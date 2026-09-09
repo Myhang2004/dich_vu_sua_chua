@@ -17,7 +17,7 @@ export const updateTechnicianProfileSchema = z.object({
 
 export const replaceTechnicianSkillsSchema = z.object({ skills: z.array(z.object({
   skillId: idSchema,
-  proficiencyLevel: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"]),
+  proficiencyLevel: z.enum(["BASIC", "INTERMEDIATE", "ADVANCED", "EXPERT"]),
   experienceYears: z.coerce.number().int().min(0).max(60),
 }).strict()).max(50).superRefine((items, context) => {
   const ids = new Set<string>();

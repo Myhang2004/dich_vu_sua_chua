@@ -16,7 +16,9 @@
     "seed:catalog": "tsx src/scripts/seed-catalog.ts",
     "test:catalog": "tsx src/scripts/catalog.integration.ts",
     "seed:skills": "tsx src/scripts/seed-skills.ts",
-    "test:technicians": "tsx src/scripts/technician.integration.ts"
+    "test:technicians": "tsx src/scripts/technician.integration.ts",
+    "test:matching": "tsx src/scripts/matching.integration.ts",
+    "seed:matching": "tsx src/scripts/seed-matching-config.ts"
   },
   "keywords": [],
   "author": "",

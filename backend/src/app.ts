@@ -11,6 +11,7 @@ import { requestContext } from "./middleware/request-context.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { serviceRequestRouter } from "./modules/service-request/service-request.routes.js";
 import { adminTechnicianRouter, skillsRouter, technicianRouter } from "./modules/technician/technician.routes.js";
+import { adminMatchingRouter, matchingRouter } from "./modules/matching/matching.routes.js";
 import { adminCatalogRouter, catalogRouter } from "./modules/catalog/catalog.routes.js";
 
 export const app = express();
@@ -81,6 +82,8 @@ apiRouter.use("/admin/catalog", adminCatalogRouter);
 apiRouter.use("/skills", skillsRouter);
 apiRouter.use("/technicians", technicianRouter);
 apiRouter.use("/admin/technicians", adminTechnicianRouter);
+apiRouter.use("/service-requests/:id/matches", matchingRouter);
+apiRouter.use("/admin/matching-configs", adminMatchingRouter);
 
 app.use(env.API_PREFIX, apiRouter);
 
