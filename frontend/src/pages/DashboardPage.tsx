@@ -30,7 +30,7 @@ export function DashboardPage() {
     <main>
       <section className={styles.hero}>
         <div className={styles.heroCopy}><span className={styles.status}><i /> Hệ thống đang sẵn sàng</span><h1>Xin chào, {displayName}!</h1><p>Thiết bị gặp sự cố? Hãy để FixLink tìm đúng kỹ thuật viên cho bạn.</p></div>
-        <Button className={styles.primaryAction} type="primary" size="large" icon={<PlusOutlined />}>Tạo yêu cầu sửa chữa</Button>
+        <Button className={styles.primaryAction} type="primary" size="large" icon={<PlusOutlined />} onClick={() => navigate('/requests/new')}>Tạo yêu cầu sửa chữa</Button>
       </section>
 
       <section className={styles.stats} aria-label="Thống kê dịch vụ">

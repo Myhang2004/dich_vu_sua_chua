@@ -26,5 +26,6 @@ http.interceptors.response.use(undefined, async (error: AxiosError<ApiFailure>) 
 })
 export function apiErrorMessage(error: unknown): string {
   if (axios.isAxiosError<ApiFailure>(error)) return error.response?.data?.error?.message ?? (error.code === 'ECONNABORTED' ? 'Máy chủ phản hồi quá chậm' : 'Không thể kết nối máy chủ')
+  if (error instanceof Error) return error.message
   return 'Đã xảy ra lỗi không xác định'
 }
