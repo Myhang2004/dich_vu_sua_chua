@@ -12,6 +12,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { serviceRequestRouter } from "./modules/service-request/service-request.routes.js";
 import { adminTechnicianRouter, skillsRouter, technicianRouter } from "./modules/technician/technician.routes.js";
 import { adminMatchingRouter, matchingRouter } from "./modules/matching/matching.routes.js";
+import { bookingRouter, serviceRequestBookingRouter } from "./modules/booking/booking.routes.js";
 import { adminCatalogRouter, catalogRouter } from "./modules/catalog/catalog.routes.js";
 
 export const app = express();
@@ -84,6 +85,8 @@ apiRouter.use("/technicians", technicianRouter);
 apiRouter.use("/admin/technicians", adminTechnicianRouter);
 apiRouter.use("/service-requests/:id/matches", matchingRouter);
 apiRouter.use("/admin/matching-configs", adminMatchingRouter);
+apiRouter.use("/service-requests/:id/bookings", serviceRequestBookingRouter);
+apiRouter.use("/bookings", bookingRouter);
 
 app.use(env.API_PREFIX, apiRouter);
 

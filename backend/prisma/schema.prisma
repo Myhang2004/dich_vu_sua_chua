@@ -463,6 +463,7 @@ model Booking {
   technicianId       BigInt        @map("technician_id") @db.UnsignedBigInt
   technicianMatchId  BigInt?       @unique @map("technician_match_id") @db.UnsignedBigInt
   status             BookingStatus @default(PENDING)
+  activeRequestKey   String?       @unique @map("active_request_key") @db.VarChar(30)
   scheduledStartAt   DateTime      @map("scheduled_start_at") @db.DateTime(3)
   scheduledEndAt     DateTime      @map("scheduled_end_at") @db.DateTime(3)
   responseDeadlineAt DateTime      @map("response_deadline_at") @db.DateTime(3)

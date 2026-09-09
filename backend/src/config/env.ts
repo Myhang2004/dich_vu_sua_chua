@@ -56,6 +56,7 @@ const envSchema = z
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(200),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    BOOKING_RESPONSE_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
   })
   .superRefine((value, context) => {
     if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {

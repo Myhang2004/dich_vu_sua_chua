@@ -76,6 +76,10 @@ export const errorHandler: ErrorRequestHandler = (
   console.error("Unhandled request error", {
     requestId: response.locals.requestId,
     errorName: error instanceof Error ? error.name : "UnknownError",
+    errorCode:
+      typeof error === "object" && error !== null && "code" in error
+        ? String(error.code)
+        : undefined,
   });
 
   response.status(500).json({
