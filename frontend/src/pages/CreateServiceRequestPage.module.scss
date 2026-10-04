@@ -3,4 +3,5 @@
 @media(max-width:600px){.page main,.headerInner{width:calc(100% - 24px)}.page main{padding-top:25px}.intro h1{font-size:27px}.steps :global(.ant-steps-item-title){font-size:11px!important}.formCard{padding:22px 18px 0}.twoCols,.threeCols,.review{grid-template-columns:1fr}.threeCols>div:last-child,.review .wide{grid-column:auto}.actions{margin:24px -18px 0;padding:16px 18px}.actions button{flex:1}.locationLabel{align-items:flex-start;gap:10px;flex-direction:column}}
 
 .mapLabel{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:5px 0 10px;color:#334f48}.mapLabel b{font-size:14px}.mapLabel span{color:#899690;font-size:12px}.hiddenCoordinate{position:absolute!important;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}.mapHint{margin:9px 2px 0;color:#b56e10;font-size:12px}.mapHint :global(.anticon){margin-right:5px}.timeTitle{margin:26px 0 15px;padding-top:22px;border-top:1px solid #edf1ef}.timeTitle h3{margin:0 0 4px;font-size:16px}.timeTitle p{margin:0;color:#87938f;font-size:13px}
+.successActions{display:flex;gap:10px}
 @media(max-width:600px){.mapLabel{align-items:flex-start;flex-direction:column}}

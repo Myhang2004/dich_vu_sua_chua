@@ -1,0 +1,7 @@
+import type{RequestHandler}from"express";import{AppError}from"../../shared/errors/app-error.js";import type{ConfirmCompletionInput,CreateReviewInput,SubmitCompletionInput}from"./completion.schema.js";import{confirmCompletion,createReview,getCompletion,getMyReview,submitCompletion}from"./completion.service.js";
+function identity(request:Parameters<RequestHandler>[0]){if(!request.auth)throw new AppError(401,"UNAUTHENTICATED","Yêu cầu xác thực");return{userId:request.auth.userId,role:request.auth.role}}
+export const submitCompletionController:RequestHandler=async(req,res)=>{res.status(201).json({success:true,data:await submitCompletion(req.params.id as string,req.body as SubmitCompletionInput,identity(req))})};
+export const getCompletionController:RequestHandler=async(req,res)=>{res.json({success:true,data:await getCompletion(req.params.id as string,identity(req))})};
+export const confirmCompletionController:RequestHandler=async(req,res)=>{res.json({success:true,data:await confirmCompletion(req.params.id as string,req.body as ConfirmCompletionInput,identity(req))})};
+export const createReviewController:RequestHandler=async(req,res)=>{res.status(201).json({success:true,data:await createReview(req.params.id as string,req.body as CreateReviewInput,identity(req))})};
+export const getMyReviewController:RequestHandler=async(req,res)=>{res.json({success:true,data:await getMyReview(req.params.id as string,identity(req))})};

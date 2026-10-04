@@ -19,6 +19,7 @@
     "test:technicians": "tsx src/scripts/technician.integration.ts",
     "test:matching": "tsx src/scripts/matching.integration.ts",
     "seed:matching": "tsx src/scripts/seed-matching-config.ts",
+    "seed:demo-technicians": "tsx src/scripts/seed-demo-technicians.ts",
     "test:bookings": "tsx src/scripts/booking.integration.ts"
   },
   "keywords": [],

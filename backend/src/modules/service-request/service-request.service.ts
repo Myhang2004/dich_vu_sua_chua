@@ -4,7 +4,7 @@ import { Prisma, type ServiceRequestStatus } from "../../generated/prisma/client
 import { prisma } from "../../config/database.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { AuthRole } from "../../shared/security/token.js";
-import type { CreateServiceRequestInput, ListServiceRequestsQuery } from "./service-request.schema.js";
+import type { CreateServiceRequestInput, ListServiceRequestsQuery, UpdateWorkStatusInput } from "./service-request.schema.js";
 
 interface Identity { userId: string; role: AuthRole }
 
@@ -77,4 +77,33 @@ export async function getServiceRequest(id: string, identity: Identity) {
   const request = await prisma.serviceRequest.findFirst({ where: { id: BigInt(id), ...ownershipWhere(identity) }, select: publicSelect });
   if (!request) throw new AppError(404, "SERVICE_REQUEST_NOT_FOUND", "Không tìm thấy yêu cầu sửa chữa");
   return serialize(request);
+}
+
+export async function updateWorkStatus(id: string, input: UpdateWorkStatusInput, identity: Identity) {
+  const requestId = BigInt(id);
+  const transitions: Record<UpdateWorkStatusInput["status"], { from: ServiceRequestStatus; action: string }> = {
+    TRAVELING: { from: "ASSIGNED", action: "TECHNICIAN_STARTED_TRAVELING" },
+    INSPECTING: { from: "TRAVELING", action: "TECHNICIAN_STARTED_INSPECTION" },
+    REPAIRING: { from: "QUOTE_APPROVED", action: "TECHNICIAN_STARTED_REPAIR" },
+  };
+  const transition = transitions[input.status];
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM service_requests WHERE id = ${requestId} FOR UPDATE`);
+    const request = await tx.serviceRequest.findFirst({
+      where: { id: requestId, assignedTechnicianUserId: BigInt(identity.userId) },
+      select: publicSelect,
+    });
+    if (!request) throw new AppError(404, "SERVICE_REQUEST_NOT_FOUND", "Không tìm thấy công việc được phân công");
+    if (request.status !== transition.from) {
+      throw new AppError(409, "INVALID_STATUS_TRANSITION", `Không thể chuyển từ ${request.status} sang ${input.status}`);
+    }
+    const result = await tx.serviceRequest.update({ where: { id: requestId }, data: { status: input.status }, select: publicSelect });
+    await tx.serviceRequestStatusHistory.create({
+      data: { serviceRequestId: requestId, fromStatus: request.status, toStatus: input.status, action: transition.action, changedByUserId: BigInt(identity.userId) },
+    });
+    return result;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+  return serialize(updated);
 }

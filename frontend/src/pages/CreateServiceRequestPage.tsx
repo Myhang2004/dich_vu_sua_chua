@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, CheckCircleFilled, InfoCircleOutlined, SafetyCertificateOutlined, ToolOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, InfoCircleOutlined, SafetyCertificateOutlined, ToolOutlined } from '@ant-design/icons'
 import { Alert, Button, Form, Input, message, Radio, Select, Spin, Steps } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -18,7 +18,7 @@ const stepFields: (keyof FormValues)[][] = [
 export function CreateServiceRequestPage() {
   const { user } = useAuth(); const navigate = useNavigate(); const [form] = Form.useForm<FormValues>()
   const [step, setStep] = useState(0); const [devices, setDevices] = useState<DeviceType[]>([]); const [problems, setProblems] = useState<ProblemType[]>([])
-  const [loadingCatalog, setLoadingCatalog] = useState(true); const [loadingProblems, setLoadingProblems] = useState(false); const [submitting, setSubmitting] = useState(false); const [createdCode, setCreatedCode] = useState<string>()
+  const [loadingCatalog, setLoadingCatalog] = useState(true); const [loadingProblems, setLoadingProblems] = useState(false); const [submitting, setSubmitting] = useState(false)
   // Theo dõi cả những trường đã tạm ẩn khi chuyển bước để trang xác nhận
   // luôn đọc được toàn bộ dữ liệu đã nhập.
   const values = Form.useWatch([], { form, preserve: true }) as FormValues | undefined
@@ -56,7 +56,7 @@ export function CreateServiceRequestPage() {
       if (!startTime || !endTime) throw new Error('Khung giờ không hợp lệ')
       const { serviceDate: _serviceDate, timeSlot: _timeSlot, ...requestData } = data
       const created = await createServiceRequest({ ...requestData, latitude: Number(data.latitude), longitude: Number(data.longitude), preferredStartAt: new Date(`${data.serviceDate}T${startTime}:00`).toISOString(), preferredEndAt: new Date(`${data.serviceDate}T${endTime}:00`).toISOString() })
-      setCreatedCode(created.code); setStep(3)
+      navigate(`/requests/${created.id}/submitted`, { replace: true })
     } catch (error) { if (!(error && typeof error === 'object' && 'errorFields' in error)) message.error(apiErrorMessage(error)) } finally { setSubmitting(false) }
   }
   if (loadingCatalog) return <div className={styles.loading}><Spin size="large" tip="Đang tải danh mục dịch vụ"><div /></Spin></div>
@@ -68,7 +68,6 @@ export function CreateServiceRequestPage() {
       <Steps className={styles.steps} current={step} items={[{ title: 'Mô tả sự cố' }, { title: 'Địa chỉ & thời gian' }, { title: 'Xác nhận' }]} />
       <div className={styles.layout}>
         <section className={styles.formCard}>
-          {step === 3 ? <div className={styles.success}><CheckCircleFilled /><h2>Đã tiếp nhận yêu cầu!</h2><p>Mã yêu cầu của bạn là <strong>{createdCode}</strong>. FixLink đã sẵn sàng tìm kỹ thuật viên phù hợp.</p><Button type="primary" size="large" onClick={() => navigate('/app')}>Về trang tổng quan</Button></div> :
           <Form form={form} layout="vertical" requiredMark="optional" initialValues={{ priority: 'NORMAL', contactName: user?.fullName, city: 'Đà Nẵng' }}>
             {step === 0 && <>
               <div className={styles.formTitle}><h2>Thông tin sự cố</h2><p>Chọn đúng loại thiết bị giúp kết quả ghép kỹ thuật viên chính xác hơn.</p></div>
@@ -95,10 +94,10 @@ export function CreateServiceRequestPage() {
               <div className={styles.wide}><small>MÔ TẢ</small><strong>{values?.title}</strong><p>{values?.description}</p></div><div className={styles.wide}><small>ĐỊA CHỈ</small><strong>{values?.addressLine}</strong><p>{[values?.ward,values?.district,values?.city].filter(Boolean).join(', ')}</p></div>
               <div><small>NGƯỜI LIÊN HỆ</small><strong>{values?.contactName}</strong><p>{values?.contactPhone}</p></div><div><small>THỜI GIAN</small><strong>{values?.serviceDate ? new Date(`${values.serviceDate}T00:00:00`).toLocaleDateString('vi-VN') : ''}</strong><p>{timeSlotOptions.find(item => item.value === values?.timeSlot)?.label}</p></div>
             </div><Alert type="warning" showIcon icon={<InfoCircleOutlined />} message="Yêu cầu sẽ ở trạng thái chờ xử lý. Bạn chưa phải thanh toán ở bước này." /></>}
-          </Form>}
-          {step < 3 && <div className={styles.actions}>{step > 0 && <Button size="large" onClick={() => setStep(step - 1)}>Quay lại</Button>}<Button type="primary" size="large" loading={submitting} onClick={step === 2 ? submit : next}>{step === 2 ? 'Gửi yêu cầu' : 'Tiếp tục'}</Button></div>}
+          </Form>
+          <div className={styles.actions}>{step > 0 && <Button size="large" onClick={() => setStep(step - 1)}>Quay lại</Button>}<Button type="primary" size="large" loading={submitting} onClick={step === 2 ? submit : next}>{step === 2 ? 'Gửi yêu cầu' : 'Tiếp tục'}</Button></div>
         </section>
-        {step < 3 && <aside><h3>FixLink sẽ làm gì tiếp theo?</h3><ol><li><span>1</span><p><b>Phân tích yêu cầu</b><small>Xác định kỹ năng sửa chữa cần thiết</small></p></li><li><span>2</span><p><b>Tìm và xếp hạng kỹ thuật viên</b><small>Chuyên môn, khoảng cách, lịch trống, đánh giá và khối lượng công việc</small></p></li><li><span>3</span><p><b>Đề xuất phù hợp</b><small>Bạn xem lý do và lựa chọn kỹ thuật viên</small></p></li></ol><div><SafetyCertificateOutlined /> Thông tin của bạn được bảo vệ</div></aside>}
+        <aside><h3>FixLink sẽ làm gì tiếp theo?</h3><ol><li><span>1</span><p><b>Phân tích yêu cầu</b><small>Xác định kỹ năng sửa chữa cần thiết</small></p></li><li><span>2</span><p><b>Tìm và xếp hạng kỹ thuật viên</b><small>Chuyên môn, khoảng cách, lịch trống, đánh giá và khối lượng công việc</small></p></li><li><span>3</span><p><b>Đề xuất phù hợp</b><small>Bạn xem lý do và lựa chọn kỹ thuật viên</small></p></li></ol><div><SafetyCertificateOutlined /> Thông tin của bạn được bảo vệ</div></aside>
       </div>
     </main>
   </div>

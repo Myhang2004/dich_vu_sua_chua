@@ -30,6 +30,10 @@ export const createServiceRequestSchema = z.object({
 
 export const serviceRequestIdParamsSchema = z.object({ id: idSchema }).strict();
 
+export const updateWorkStatusSchema = z.object({
+  status: z.enum(["TRAVELING", "INSPECTING", "REPAIRING"]),
+}).strict();
+
 export const listServiceRequestsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
@@ -38,3 +42,4 @@ export const listServiceRequestsQuerySchema = z.object({
 
 export type CreateServiceRequestInput = z.infer<typeof createServiceRequestSchema>;
 export type ListServiceRequestsQuery = z.infer<typeof listServiceRequestsQuerySchema>;
+export type UpdateWorkStatusInput = z.infer<typeof updateWorkStatusSchema>;
