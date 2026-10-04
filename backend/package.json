@@ -20,7 +20,8 @@
     "test:matching": "tsx src/scripts/matching.integration.ts",
     "seed:matching": "tsx src/scripts/seed-matching-config.ts",
     "seed:demo-technicians": "tsx src/scripts/seed-demo-technicians.ts",
-    "test:bookings": "tsx src/scripts/booking.integration.ts"
+    "test:bookings": "tsx src/scripts/booking.integration.ts",
+    "test:workflow": "tsx src/scripts/full-workflow.integration.ts"
   },
   "keywords": [],
   "author": "",
