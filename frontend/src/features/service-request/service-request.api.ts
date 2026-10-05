@@ -4,11 +4,11 @@ import type { ApiSuccess } from '../../types/api'
 export interface DeviceType { id: string; name: string; description: string | null; iconUrl: string | null }
 export interface ProblemType { id: string; deviceTypeId: string; name: string; description: string | null; estimatedDurationMinutes: number }
 export interface CreateServiceRequestInput {
-  deviceTypeId: string; problemTypeId: string; title: string; description: string; priority: 'NORMAL' | 'URGENT'
+  deviceTypeId: string; problemTypeId: string; description: string; priority: 'NORMAL' | 'URGENT'
   preferredStartAt: string; preferredEndAt: string; contactName: string; contactPhone: string
-  addressLine: string; ward?: string; district?: string; city: string; latitude: number; longitude: number
+  addressLine: string; addressNote?: string; ward?: string; district?: string; city: string; latitude: number; longitude: number
 }
-export interface ServiceRequest extends CreateServiceRequestInput { id: string; code: string; status: string; createdAt: string }
+export interface ServiceRequest extends CreateServiceRequestInput { id: string; code: string; title: string; status: string; createdAt: string }
 export interface ServiceRequestList { items: ServiceRequest[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }
 
 export async function getDeviceTypes() {

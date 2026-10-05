@@ -332,6 +332,7 @@ model ServiceRequest {
   contactName              String               @map("contact_name") @db.VarChar(150)
   contactPhone             String               @map("contact_phone") @db.VarChar(20)
   addressLine              String               @map("address_line") @db.VarChar(500)
+  addressNote              String?              @map("address_note") @db.VarChar(500)
   ward                     String?              @db.VarChar(100)
   district                 String?              @db.VarChar(100)
   city                     String               @db.VarChar(100)

@@ -23,7 +23,7 @@ interface RequestContext {
 interface SessionResult {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; fullName: string; email: string; role: string };
+  user: { id: string; fullName: string; email: string; phone: string | null; role: string };
 }
 
 function genericLoginError(): AppError {
@@ -47,7 +47,7 @@ async function runSerializable<T>(operation: (tx: Prisma.TransactionClient) => P
 
 async function createSession(
   tx: Prisma.TransactionClient,
-  user: { id: bigint; fullName: string; email: string; role: "CUSTOMER" | "TECHNICIAN" | "ADMIN"; tokenVersion: number },
+  user: { id: bigint; fullName: string; email: string; phone: string | null; role: "CUSTOMER" | "TECHNICIAN" | "ADMIN"; tokenVersion: number },
   context: RequestContext,
   tokenFamily: string = randomUUID(),
 ): Promise<SessionResult> {
@@ -69,7 +69,7 @@ async function createSession(
   return {
     accessToken,
     refreshToken,
-    user: { id: user.id.toString(), fullName: user.fullName, email: user.email, role: user.role },
+    user: { id: user.id.toString(), fullName: user.fullName, email: user.email, phone: user.phone, role: user.role },
   };
 }
 
@@ -90,7 +90,7 @@ export async function registerCustomer(
           role: "CUSTOMER",
           passwordChangedAt: new Date(),
         },
-        select: { id: true, fullName: true, email: true, role: true, tokenVersion: true },
+        select: { id: true, fullName: true, email: true, phone: true, role: true, tokenVersion: true },
       });
 
       await tx.securityAuditLog.create({
@@ -156,7 +156,7 @@ export async function login(input: LoginInput, context: RequestContext): Promise
     const updated = await tx.user.update({
       where: { id: user.id },
       data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date(), lastLoginIp: context.ipAddress },
-      select: { id: true, fullName: true, email: true, role: true, tokenVersion: true },
+      select: { id: true, fullName: true, email: true, phone: true, role: true, tokenVersion: true },
     });
     await tx.securityAuditLog.create({
       data: { userId: user.id, eventType: "LOGIN_SUCCESS", success: true, ipAddress: context.ipAddress, userAgentHash: hashUserAgent(context.userAgent) },

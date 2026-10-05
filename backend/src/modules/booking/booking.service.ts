@@ -13,7 +13,7 @@ function api(value: unknown): any {
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, api(item)]));
   return value;
 }
-const include = { serviceRequest: { select: { id: true, code: true, customerId: true, title: true, status: true, contactName: true, contactPhone: true, addressLine: true, ward: true, district: true, city: true } }, technician: { include: { user: { select: { id: true, fullName: true, avatarUrl: true } } } } } satisfies Prisma.BookingInclude;
+const include = { serviceRequest: { select: { id: true, code: true, customerId: true, title: true, status: true, contactName: true, contactPhone: true, addressLine: true, addressNote: true, ward: true, district: true, city: true } }, technician: { include: { user: { select: { id: true, fullName: true, avatarUrl: true } } } } } satisfies Prisma.BookingInclude;
 function scope(identity: Identity): Prisma.BookingWhereInput {
   if (identity.role === "ADMIN") return {};
   if (identity.role === "CUSTOMER") return { serviceRequest: { customerId: BigInt(identity.userId) } };

@@ -6,7 +6,8 @@ const phoneSchema = z.string().trim().regex(/^(?:\+84|0)(?:3|5|7|8|9)\d{8}$/, "S
 export const createServiceRequestSchema = z.object({
   deviceTypeId: idSchema,
   problemTypeId: idSchema,
-  title: z.string().trim().min(5).max(200),
+  // Chấp nhận tạm trường title từ client cũ nhưng server luôn tự tạo từ danh mục.
+  title: z.string().trim().min(5).max(200).optional(),
   description: z.string().trim().min(10).max(5000),
   priority: z.enum(["NORMAL", "URGENT"]).default("NORMAL"),
   preferredStartAt: z.coerce.date(),
@@ -14,6 +15,7 @@ export const createServiceRequestSchema = z.object({
   contactName: z.string().trim().min(2).max(150),
   contactPhone: phoneSchema,
   addressLine: z.string().trim().min(5).max(500),
+  addressNote: z.string().trim().max(500).optional(),
   ward: z.string().trim().max(100).optional(),
   district: z.string().trim().max(100).optional(),
   city: z.string().trim().min(2).max(100),

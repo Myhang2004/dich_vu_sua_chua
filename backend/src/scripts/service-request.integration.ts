@@ -62,6 +62,7 @@ try {
   check("Customer tạo yêu cầu hợp lệ", createdResponse.status === 201, `HTTP ${createdResponse.status}`);
   check("customerId lấy từ authenticated identity", created?.data?.customerId === customerA.id, `customerId=${created?.data?.customerId}`);
   check("Trạng thái và thời lượng do server quyết định", created?.data?.status === "PENDING" && created?.data?.estimatedDurationMinutes === 90, `status=${created?.data?.status}; duration=${created?.data?.estimatedDurationMinutes}`);
+  check("Tiêu đề được chuẩn hóa từ danh mục phía server", created?.data?.title === `${device.name} - ${problem.name}` && created?.data?.title !== validInput.title, `title=${created?.data?.title}`);
   const requestId = created.data.id as string;
 
   const massAssignment = await fetch(`${base}/service-requests`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${customerA.token}` }, body: JSON.stringify({ ...validInput, customerId: customerB.id, status: "COMPLETED", assignedTechnicianUserId: technician.id.toString(), estimatedDurationMinutes: 1 }) });

@@ -16,6 +16,7 @@ export interface Booking {
     contactName: string
     contactPhone: string
     addressLine: string
+    addressNote: string | null
     ward: string | null
     district: string | null
     city: string

@@ -11,7 +11,7 @@ import styles from './CreateServiceRequestPage.module.scss'
 
 type FormValues = Omit<CreateServiceRequestInput, 'preferredStartAt' | 'preferredEndAt'> & { serviceDate: string; timeSlot: string }
 const stepFields: (keyof FormValues)[][] = [
-  ['deviceTypeId', 'problemTypeId', 'title', 'description', 'priority'],
+  ['deviceTypeId', 'problemTypeId', 'description', 'priority'],
   ['contactName', 'contactPhone', 'addressLine', 'ward', 'district', 'city', 'latitude', 'longitude', 'serviceDate', 'timeSlot'],
 ]
 
@@ -24,6 +24,7 @@ export function CreateServiceRequestPage() {
   const values = Form.useWatch([], { form, preserve: true }) as FormValues | undefined
   const selectedDevice = useMemo(() => devices.find(item => item.id === values?.deviceTypeId), [devices, values?.deviceTypeId])
   const selectedProblem = useMemo(() => problems.find(item => item.id === values?.problemTypeId), [problems, values?.problemTypeId])
+  const generatedTitle = selectedDevice && selectedProblem ? `${selectedDevice.name} - ${selectedProblem.name}` : ''
   const wards = useMemo(() => daNangDistricts.find(item => item.value === values?.district)?.wards ?? [], [values?.district])
   const fullAddress = [values?.addressLine, values?.ward, values?.district, values?.city].filter(Boolean).join(', ')
 
@@ -68,12 +69,11 @@ export function CreateServiceRequestPage() {
       <Steps className={styles.steps} current={step} items={[{ title: 'Mô tả sự cố' }, { title: 'Địa chỉ & thời gian' }, { title: 'Xác nhận' }]} />
       <div className={styles.layout}>
         <section className={styles.formCard}>
-          <Form form={form} layout="vertical" requiredMark="optional" initialValues={{ priority: 'NORMAL', contactName: user?.fullName, city: 'Đà Nẵng' }}>
+          <Form form={form} layout="vertical" requiredMark="optional" initialValues={{ priority: 'NORMAL', contactName: user?.fullName, contactPhone: user?.phone??undefined, city: 'Đà Nẵng' }}>
             {step === 0 && <>
               <div className={styles.formTitle}><h2>Thông tin sự cố</h2><p>Chọn đúng loại thiết bị giúp kết quả ghép kỹ thuật viên chính xác hơn.</p></div>
               <Form.Item name="deviceTypeId" label="Loại thiết bị" rules={[{ required:true,message:'Vui lòng chọn loại thiết bị' }]}><Select size="large" placeholder="Chọn thiết bị cần sửa" options={devices.map(item => ({ value:item.id,label:item.name }))} onChange={selectDevice} /></Form.Item>
               <Form.Item name="problemTypeId" label="Loại sự cố" rules={[{ required:true,message:'Vui lòng chọn loại sự cố' }]}><Select size="large" loading={loadingProblems} disabled={!values?.deviceTypeId} placeholder={values?.deviceTypeId ? 'Chọn sự cố đang gặp' : 'Hãy chọn thiết bị trước'} options={problems.map(item => ({ value:item.id,label:item.name }))} /></Form.Item>
-              <Form.Item name="title" label="Tiêu đề yêu cầu" rules={[{ required:true,min:5,max:200,message:'Tiêu đề cần từ 5 đến 200 ký tự' }]}><Input size="large" placeholder="Ví dụ: Máy lạnh không làm lạnh" /></Form.Item>
               <Form.Item name="description" label="Mô tả chi tiết" rules={[{ required:true,min:10,max:5000,message:'Mô tả cần ít nhất 10 ký tự' }]}><Input.TextArea rows={5} showCount maxLength={5000} placeholder="Mô tả dấu hiệu, thời điểm xảy ra và tình trạng hiện tại..." /></Form.Item>
               <Form.Item name="priority" label="Mức độ cần hỗ trợ"><Radio.Group><Radio.Button value="NORMAL">Thông thường</Radio.Button><Radio.Button value="URGENT">Cần sửa gấp</Radio.Button></Radio.Group></Form.Item>
             </>}
@@ -82,6 +82,7 @@ export function CreateServiceRequestPage() {
               <div className={styles.twoCols}><Form.Item name="contactName" label="Người liên hệ" rules={[{ required:true,min:2,message:'Vui lòng nhập tên người liên hệ' }]}><Input size="large" /></Form.Item><Form.Item name="contactPhone" label="Số điện thoại" rules={[{ required:true,pattern:/^(?:\+84|0)(?:3|5|7|8|9)\d{8}$/,message:'Số điện thoại không hợp lệ' }]}><Input size="large" placeholder="09xxxxxxxx" /></Form.Item></div>
               <div className={styles.twoCols}><Form.Item name="city" label="Tỉnh/Thành phố" rules={[{ required:true,message:'Vui lòng chọn tỉnh/thành phố' }]}><Select size="large" options={cityOptions} /></Form.Item><Form.Item name="district" label="Quận/Huyện" rules={[{ required:true,message:'Vui lòng chọn quận/huyện' }]}><Select size="large" placeholder="Chọn quận/huyện" options={daNangDistricts} onChange={selectDistrict} /></Form.Item></div>
               <div className={styles.twoCols}><Form.Item name="ward" label="Phường/Xã" rules={[{ required:true,message:'Vui lòng chọn phường/xã' }]}><Select size="large" disabled={!values?.district} placeholder="Chọn phường/xã" options={wards} /></Form.Item><Form.Item name="addressLine" label="Số nhà, tên đường" rules={[{ required:true,min:5,message:'Vui lòng nhập địa chỉ cụ thể' }]}><Input size="large" placeholder="Ví dụ: 102 Tô Hữu" /></Form.Item></div>
+              <Form.Item name="addressNote" label="Ghi chú địa chỉ (Tùy chọn)" rules={[{max:500,message:'Ghi chú tối đa 500 ký tự'}]}><Input.TextArea rows={2} maxLength={500} showCount placeholder="Ví dụ: Tầng 3, nhà bên cạnh cửa hàng ABC, gọi trước khi đến..." /></Form.Item>
               <div className={styles.mapLabel}><b>Vị trí trên bản đồ</b><span>Bấm vào bản đồ để đặt đúng vị trí sửa chữa</span></div>
               <Form.Item className={styles.hiddenCoordinate} name="latitude" rules={[{ required:true,message:'Vui lòng chọn vị trí trên bản đồ' }]}><Input /></Form.Item><Form.Item className={styles.hiddenCoordinate} name="longitude" rules={[{ required:true,message:'Vui lòng chọn vị trí trên bản đồ' }]}><Input /></Form.Item>
               <LocationPicker latitude={values?.latitude} longitude={values?.longitude} address={fullAddress} onLocate={locate} onChange={(latitude,longitude) => form.setFieldsValue({ latitude,longitude })} />
@@ -91,7 +92,7 @@ export function CreateServiceRequestPage() {
             </>}
             {step === 2 && <><div className={styles.formTitle}><h2>Kiểm tra yêu cầu</h2><p>Xác nhận thông tin trước khi gửi đến hệ thống.</p></div><div className={styles.review}>
               <div><small>DỊCH VỤ</small><strong>{selectedDevice?.name}</strong><p>{selectedProblem?.name}</p></div><div><small>MỨC ĐỘ</small><strong>{values?.priority === 'URGENT' ? 'Cần sửa gấp' : 'Thông thường'}</strong></div>
-              <div className={styles.wide}><small>MÔ TẢ</small><strong>{values?.title}</strong><p>{values?.description}</p></div><div className={styles.wide}><small>ĐỊA CHỈ</small><strong>{values?.addressLine}</strong><p>{[values?.ward,values?.district,values?.city].filter(Boolean).join(', ')}</p></div>
+              <div className={styles.wide}><small>MÔ TẢ</small><strong>{generatedTitle}</strong><p>{values?.description}</p></div><div className={styles.wide}><small>ĐỊA CHỈ</small><strong>{values?.addressLine}</strong><p>{[values?.ward,values?.district,values?.city].filter(Boolean).join(', ')}</p>{values?.addressNote&&<p>Ghi chú: {values.addressNote}</p>}</div>
               <div><small>NGƯỜI LIÊN HỆ</small><strong>{values?.contactName}</strong><p>{values?.contactPhone}</p></div><div><small>THỜI GIAN</small><strong>{values?.serviceDate ? new Date(`${values.serviceDate}T00:00:00`).toLocaleDateString('vi-VN') : ''}</strong><p>{timeSlotOptions.find(item => item.value === values?.timeSlot)?.label}</p></div>
             </div><Alert type="warning" showIcon icon={<InfoCircleOutlined />} message="Yêu cầu sẽ ở trạng thái chờ xử lý. Bạn chưa phải thanh toán ở bước này." /></>}
           </Form>

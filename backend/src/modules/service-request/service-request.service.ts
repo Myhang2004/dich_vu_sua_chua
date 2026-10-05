@@ -12,7 +12,7 @@ const publicSelect = {
   id: true, code: true, customerId: true, deviceTypeId: true, problemTypeId: true,
   title: true, description: true, priority: true, status: true,
   preferredStartAt: true, preferredEndAt: true, estimatedDurationMinutes: true,
-  contactName: true, contactPhone: true, addressLine: true, ward: true,
+  contactName: true, contactPhone: true, addressLine: true, addressNote: true, ward: true,
   district: true, city: true, latitude: true, longitude: true,
   assignedTechnicianUserId: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.ServiceRequestSelect;
@@ -40,7 +40,7 @@ export async function createServiceRequest(input: CreateServiceRequestInput, ide
   const customerId = BigInt(identity.userId);
   const problem = await prisma.problemType.findFirst({
     where: { id: BigInt(input.problemTypeId), deviceTypeId: BigInt(input.deviceTypeId), isActive: true, deviceType: { isActive: true } },
-    select: { estimatedDurationMinutes: true },
+    select: { name: true, estimatedDurationMinutes: true, deviceType: { select: { name: true } } },
   });
   if (!problem) throw new AppError(422, "INVALID_SERVICE_SELECTION", "Loại thiết bị hoặc sự cố không hợp lệ");
 
@@ -48,10 +48,10 @@ export async function createServiceRequest(input: CreateServiceRequestInput, ide
     const created = await tx.serviceRequest.create({
       data: {
         code: createCode(), customerId, deviceTypeId: BigInt(input.deviceTypeId), problemTypeId: BigInt(input.problemTypeId),
-        title: input.title, description: input.description, priority: input.priority,
+        title: `${problem.deviceType.name} - ${problem.name}`.slice(0, 200), description: input.description, priority: input.priority,
         preferredStartAt: input.preferredStartAt, preferredEndAt: input.preferredEndAt,
         estimatedDurationMinutes: problem.estimatedDurationMinutes,
-        contactName: input.contactName, contactPhone: input.contactPhone, addressLine: input.addressLine,
+        contactName: input.contactName, contactPhone: input.contactPhone, addressLine: input.addressLine, addressNote: input.addressNote,
         ward: input.ward, district: input.district, city: input.city,
         latitude: input.latitude, longitude: input.longitude,
       },
