@@ -1,7 +1,7 @@
 import { Prisma, ProficiencyLevel } from "../../generated/prisma/client.js";
 import { prisma } from "../../config/database.js";
 import { AppError } from "../../shared/errors/app-error.js";
-import type { CreateTimeOffInput, ReplaceTechnicianSchedulesInput, ReplaceTechnicianSkillsInput, UpdateTechnicianProfileInput } from "./technician.schema.js";
+import type { AdminListTechniciansQuery, CreateTimeOffInput, ReplaceTechnicianSchedulesInput, ReplaceTechnicianSkillsInput, UpdateTechnicianProfileInput } from "./technician.schema.js";
 
 function api(value: unknown): any {
   if (typeof value === "bigint") return value.toString();
@@ -69,6 +69,9 @@ export async function replaceMySkills(userId: string, input: ReplaceTechnicianSk
   await serializable(async (tx) => {
     await tx.technicianSkill.deleteMany({ where: { technicianId: profile.id } });
     if (input.skills.length) await tx.technicianSkill.createMany({ data: input.skills.map((item) => ({ technicianId: profile.id, skillId: BigInt(item.skillId), proficiencyLevel: item.proficiencyLevel as ProficiencyLevel, experienceYears: item.experienceYears, isVerified: false })) });
+    if (profile.approvalStatus === "APPROVED") {
+      await tx.technicianProfile.update({ where: { id: profile.id }, data: { approvalStatus: "PENDING", workingStatus: "OFFLINE", approvedByUserId: null, approvedAt: null } });
+    }
   });
   return getMySkills(userId);
 }
@@ -102,11 +105,67 @@ export async function deleteMyTimeOff(userId: string, id: string) {
 
 export async function setTechnicianApproval(technicianUserId: string, status: "APPROVED" | "REJECTED", adminUserId: string, ipAddress: string | null) {
   const result = await prisma.$transaction(async (tx) => {
-    const profile = await tx.technicianProfile.findUnique({ where: { userId: BigInt(technicianUserId) }, select: { id: true } });
+    const profile = await tx.technicianProfile.findUnique({ where: { userId: BigInt(technicianUserId) }, select: { id: true, approvalStatus: true } });
     if (!profile) throw new AppError(404, "TECHNICIAN_PROFILE_NOT_FOUND", "Không tìm thấy hồ sơ kỹ thuật viên");
+    if (profile.approvalStatus === "APPROVED" && status === "REJECTED") throw new AppError(409, "INVALID_APPROVAL_TRANSITION", "Hồ sơ đã duyệt không thể chuyển thành từ chối; hãy tạm ngưng tài khoản nếu cần");
     const updated = await tx.technicianProfile.update({ where: { id: profile.id }, data: { approvalStatus: status, approvedByUserId: BigInt(adminUserId), approvedAt: status === "APPROVED" ? new Date() : null, workingStatus: status === "APPROVED" ? undefined : "OFFLINE" }, select: profileSelect });
+    await tx.technicianSkill.updateMany({ where: { technicianId: profile.id }, data: { isVerified: status === "APPROVED" } });
     await tx.securityAuditLog.create({ data: { userId: BigInt(adminUserId), eventType: "ADMIN_ACTION", success: true, ipAddress, metadata: { action: "TECHNICIAN_APPROVAL_CHANGED", technicianUserId, status } } });
     return updated;
   });
   return api(result);
+}
+
+export async function listTechniciansForAdmin(query: AdminListTechniciansQuery) {
+  const search = query.search?.trim();
+  const where: Prisma.TechnicianProfileWhereInput = {
+    ...(query.status ? { approvalStatus: query.status } : {}),
+    ...(search ? { user: { OR: [
+      { fullName: { contains: search } },
+      { email: { contains: search } },
+      { phone: { contains: search } },
+    ] } } : {}),
+  };
+  const skip = (query.page - 1) * query.pageSize;
+  const [items, total] = await prisma.$transaction([
+    prisma.technicianProfile.findMany({
+      where, skip, take: query.pageSize, orderBy: [{ approvalStatus: "asc" }, { createdAt: "desc" }],
+      select: {
+        ...profileSelect,
+        user: { select: { fullName: true, email: true, phone: true, status: true } },
+        skills: { select: { proficiencyLevel: true, experienceYears: true, isVerified: true, skill: { select: { id: true, name: true } } }, orderBy: { skill: { name: "asc" } } },
+      },
+    }),
+    prisma.technicianProfile.count({ where }),
+  ]);
+  return { items: api(items), pagination: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) } };
+}
+
+export async function getTechnicianForAdmin(technicianUserId: string) {
+  const profile = await prisma.technicianProfile.findUnique({
+    where: { userId: BigInt(technicianUserId) },
+    select: {
+      ...profileSelect,
+      user: { select: { fullName: true, email: true, phone: true, avatarUrl: true, status: true, createdAt: true, lastLoginAt: true } },
+      skills: { select: { proficiencyLevel: true, experienceYears: true, isVerified: true, skill: { select: { id: true, name: true, description: true } } }, orderBy: { skill: { name: "asc" } } },
+      schedules: { where: { isActive: true }, select: { id: true, dayOfWeek: true, startTime: true, endTime: true }, orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] },
+    },
+  });
+  if (!profile) throw new AppError(404, "TECHNICIAN_PROFILE_NOT_FOUND", "Không tìm thấy hồ sơ kỹ thuật viên");
+  return api(profile);
+}
+
+export async function setTechnicianAccountStatus(technicianUserId: string, status: "ACTIVE" | "BLOCKED", adminUserId: string, ipAddress: string | null) {
+  const technicianId = BigInt(technicianUserId);
+  const updated = await prisma.$transaction(async (tx) => {
+    const profile = await tx.technicianProfile.findUnique({ where: { userId: technicianId }, select: { id: true, approvalStatus: true } });
+    if (!profile) throw new AppError(404, "TECHNICIAN_PROFILE_NOT_FOUND", "Không tìm thấy hồ sơ kỹ thuật viên");
+    if (profile.approvalStatus !== "APPROVED") throw new AppError(409, "TECHNICIAN_NOT_APPROVED", "Chỉ có thể tạm ngưng hoặc mở lại kỹ thuật viên đã được duyệt");
+    const user = await tx.user.update({ where: { id: technicianId }, data: { status, tokenVersion: { increment: 1 } }, select: { id: true, fullName: true, email: true, phone: true, status: true } });
+    if (status === "BLOCKED") await tx.technicianProfile.update({ where: { id: profile.id }, data: { workingStatus: "OFFLINE" } });
+    await tx.refreshToken.updateMany({ where: { userId: technicianId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: status === "BLOCKED" ? "ACCOUNT_BLOCKED" : "ACCOUNT_REACTIVATED" } });
+    await tx.securityAuditLog.create({ data: { userId: BigInt(adminUserId), eventType: "ADMIN_ACTION", success: true, ipAddress, metadata: { action: "TECHNICIAN_ACCOUNT_STATUS_CHANGED", technicianUserId, status } } });
+    return user;
+  });
+  return api(updated);
 }

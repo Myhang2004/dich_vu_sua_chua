@@ -63,6 +63,11 @@ try {
   const replaceSkills = await fetch(`${base}/technicians/me/skills`, { method: "PUT", headers: auth(techAToken), body: JSON.stringify({ skills: [{ skillId, proficiencyLevel: "ADVANCED", experienceYears: 4 }] }) });
   const assignedSkills = await json(replaceSkills);
   check("Cập nhật kỹ năng theo chính chủ", replaceSkills.status === 200 && assignedSkills.data[0].isVerified === false, `HTTP ${replaceSkills.status}`);
+  const pendingAfterSkillChange = await prisma.technicianProfile.findUniqueOrThrow({ where: { userId: technicianA.id }, select: { approvalStatus: true, workingStatus: true } });
+  check("Thay đổi kỹ năng đưa hồ sơ về chờ duyệt", pendingAfterSkillChange.approvalStatus === "PENDING" && pendingAfterSkillChange.workingStatus === "OFFLINE", `approval=${pendingAfterSkillChange.approvalStatus}; working=${pendingAfterSkillChange.workingStatus}`);
+  const reapprove = await fetch(`${base}/admin/technicians/${technicianA.id}/approval`, { method: "PATCH", headers: auth(adminToken), body: JSON.stringify({ status: "APPROVED" }) });
+  const approvedSkillCount = await prisma.technicianSkill.count({ where: { technicianId: BigInt(profileA.data.id), isVerified: true } });
+  check("Duyệt lại hồ sơ đồng thời duyệt kỹ năng", reapprove.status === 200 && approvedSkillCount === 1, `HTTP ${reapprove.status}; approvedSkills=${approvedSkillCount}`);
 
   const overlapSchedule = await fetch(`${base}/technicians/me/schedules`, { method: "PUT", headers: auth(techAToken), body: JSON.stringify({ schedules: [{ dayOfWeek: 1, startTime: "08:00", endTime: "12:00" }, { dayOfWeek: 1, startTime: "11:00", endTime: "15:00" }] }) });
   check("Chặn lịch làm việc chồng chéo", overlapSchedule.status === 422, `HTTP ${overlapSchedule.status}`);

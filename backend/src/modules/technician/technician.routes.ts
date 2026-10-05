@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { authenticate, requireRole } from "../../middleware/authenticate.js";
-import { validateBody, validateParams } from "../../middleware/validate-request.js";
-import { approveTechnicianController, createMyTimeOffController, deleteMyTimeOffController, getMyProfileController, getMySchedulesController, getMySkillsController, getMyTimeOffsController, listSkillsController, replaceMySchedulesController, replaceMySkillsController, updateMyProfileController } from "./technician.controller.js";
-import { approvalSchema, createTimeOffSchema, replaceTechnicianSchedulesSchema, replaceTechnicianSkillsSchema, technicianIdParamsSchema, timeOffIdParamsSchema, updateTechnicianProfileSchema } from "./technician.schema.js";
+import { validateBody, validateParams, validateQuery } from "../../middleware/validate-request.js";
+import { approveTechnicianController, createMyTimeOffController, deleteMyTimeOffController, getMyProfileController, getMySchedulesController, getMySkillsController, getMyTimeOffsController, getTechnicianForAdminController, listSkillsController, listTechniciansForAdminController, replaceMySchedulesController, replaceMySkillsController, setTechnicianAccountStatusController, updateMyProfileController } from "./technician.controller.js";
+import { adminListTechniciansQuerySchema, approvalSchema, createTimeOffSchema, replaceTechnicianSchedulesSchema, replaceTechnicianSkillsSchema, technicianAccountStatusSchema, technicianIdParamsSchema, timeOffIdParamsSchema, updateTechnicianProfileSchema } from "./technician.schema.js";
 
 export const skillsRouter = Router();
 skillsRouter.get("/", listSkillsController);
@@ -21,4 +21,7 @@ technicianRouter.delete("/me/time-offs/:id", validateParams(timeOffIdParamsSchem
 
 export const adminTechnicianRouter = Router();
 adminTechnicianRouter.use(authenticate, requireRole("ADMIN"));
+adminTechnicianRouter.get("/", validateQuery(adminListTechniciansQuerySchema), listTechniciansForAdminController);
+adminTechnicianRouter.get("/:id", validateParams(technicianIdParamsSchema), getTechnicianForAdminController);
 adminTechnicianRouter.patch("/:id/approval", validateParams(technicianIdParamsSchema), validateBody(approvalSchema), approveTechnicianController);
+adminTechnicianRouter.patch("/:id/account-status", validateParams(technicianIdParamsSchema), validateBody(technicianAccountStatusSchema), setTechnicianAccountStatusController);

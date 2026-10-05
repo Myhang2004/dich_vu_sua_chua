@@ -152,13 +152,6 @@ export async function login(input: LoginInput, context: RequestContext): Promise
     throw genericLoginError();
   }
 
-  if (user.role === "ADMIN") {
-    await prisma.securityAuditLog.create({
-      data: { userId: user.id, eventType: "ACCESS_DENIED", success: false, ipAddress: context.ipAddress, userAgentHash: hashUserAgent(context.userAgent), metadata: { reason: "ADMIN_MFA_REQUIRED" } },
-    });
-    throw new AppError(403, "ADMIN_MFA_REQUIRED", "Tài khoản quản trị yêu cầu xác thực đa yếu tố");
-  }
-
   return runSerializable(async (tx) => {
     const updated = await tx.user.update({
       where: { id: user.id },

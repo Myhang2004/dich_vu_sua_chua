@@ -10,8 +10,8 @@ import styles from './AuthPages.module.scss'
 
 export function LoginPage() {
   const { user, signIn } = useAuth(); const { message } = App.useApp(); const navigate = useNavigate(); const location = useLocation(); const [submitting, setSubmitting] = useState(false)
-  if (user) return <Navigate to="/app" replace />
-  const submit = async (values: LoginInput) => { setSubmitting(true); try { await signIn(values); message.success('Đăng nhập thành công'); const from = (location.state as { from?: string } | null)?.from; navigate(from || '/app', { replace: true }) } catch (error) { message.error(apiErrorMessage(error)) } finally { setSubmitting(false) } }
+  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/app'} replace />
+  const submit = async (values: LoginInput) => { setSubmitting(true); try { const signedInUser = await signIn(values); message.success('Đăng nhập thành công'); const from = (location.state as { from?: string } | null)?.from; navigate(from || (signedInUser.role === 'ADMIN' ? '/admin' : '/app'), { replace: true }) } catch (error) { message.error(apiErrorMessage(error)) } finally { setSubmitting(false) } }
   return <AuthShell title="Chào mừng trở lại" subtitle="Đăng nhập để tiếp tục quản lý yêu cầu sửa chữa của bạn.">
     <Form<LoginInput> layout="vertical" requiredMark={false} onFinish={submit} size="large">
       <Form.Item label="Email" name="email" rules={[{ required: true, message: 'Vui lòng nhập email' }, { type: 'email', message: 'Email không hợp lệ' }]}><Input prefix={<MailOutlined />} placeholder="ban@example.com" autoComplete="email" /></Form.Item>

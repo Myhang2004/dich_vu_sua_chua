@@ -16,6 +16,8 @@ import { bookingRouter, serviceRequestBookingRouter } from "./modules/booking/bo
 import { adminCatalogRouter, catalogRouter } from "./modules/catalog/catalog.routes.js";
 import { quotationRouter, serviceRequestQuotationRouter } from "./modules/quotation/quotation.routes.js";
 import { completionRouter, reviewRouter } from "./modules/completion/completion.routes.js";
+import { adminDashboardRouter } from "./modules/admin-dashboard/admin-dashboard.routes.js";
+import { adminUserRouter } from "./modules/admin-user/admin-user.routes.js";
 
 export const app = express();
 const apiRouter = Router();
@@ -82,6 +84,8 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/service-requests", serviceRequestRouter);
 apiRouter.use("/catalog", catalogRouter);
 apiRouter.use("/admin/catalog", adminCatalogRouter);
+apiRouter.use("/admin/dashboard", adminDashboardRouter);
+apiRouter.use("/admin/users", adminUserRouter);
 apiRouter.use("/skills", skillsRouter);
 apiRouter.use("/technicians", technicianRouter);
 apiRouter.use("/admin/technicians", adminTechnicianRouter);

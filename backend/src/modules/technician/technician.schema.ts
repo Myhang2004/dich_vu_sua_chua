@@ -48,8 +48,16 @@ export const createTimeOffSchema = z.object({
 });
 
 export const approvalSchema = z.object({ status: z.enum(["APPROVED", "REJECTED"]) }).strict();
+export const technicianAccountStatusSchema = z.object({ status: z.enum(["ACTIVE", "BLOCKED"]) }).strict();
+export const adminListTechniciansQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
+}).strict();
 
 export type UpdateTechnicianProfileInput = z.infer<typeof updateTechnicianProfileSchema>;
 export type ReplaceTechnicianSkillsInput = z.infer<typeof replaceTechnicianSkillsSchema>;
 export type ReplaceTechnicianSchedulesInput = z.infer<typeof replaceTechnicianSchedulesSchema>;
 export type CreateTimeOffInput = z.infer<typeof createTimeOffSchema>;
+export type AdminListTechniciansQuery = z.infer<typeof adminListTechniciansQuerySchema>;

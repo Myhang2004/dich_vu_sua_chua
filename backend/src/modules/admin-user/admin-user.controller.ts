@@ -1,0 +1,5 @@
+import type{RequestHandler}from"express";import{AppError}from"../../shared/errors/app-error.js";import type{AdminListUsersQuery}from"./admin-user.schema.js";import{getCustomerForAdmin,listCustomersForAdmin,setCustomerAccountStatus}from"./admin-user.service.js";
+function adminId(request:Parameters<RequestHandler>[0]){if(!request.auth)throw new AppError(401,"UNAUTHENTICATED","Yêu cầu xác thực");return request.auth.userId}
+export const listCustomersForAdminController:RequestHandler=async(_request,response)=>{response.json({success:true,data:await listCustomersForAdmin(response.locals.validatedQuery as AdminListUsersQuery)})}
+export const getCustomerForAdminController:RequestHandler=async(request,response)=>{response.json({success:true,data:await getCustomerForAdmin(request.params.id as string)})}
+export const setCustomerAccountStatusController:RequestHandler=async(request,response)=>{response.json({success:true,data:await setCustomerAccountStatus(request.params.id as string,request.body.status as"ACTIVE"|"BLOCKED",adminId(request),request.ip??null)})}
