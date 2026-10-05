@@ -45,6 +45,9 @@ try {
   check("Admin API bắt buộc đăng nhập", noAuth.status === 401, `HTTP ${noAuth.status}`);
   const customerDenied = await fetch(`${base}/admin/catalog/device-types`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${customerToken}` }, body: JSON.stringify({ name: `Test ${unique}` }) });
   check("Customer không thể quản trị danh mục", customerDenied.status === 403, `HTTP ${customerDenied.status}`);
+  const adminOverview = await fetch(`${base}/admin/catalog`, { headers: { authorization: `Bearer ${adminToken}` } });
+  const adminOverviewJson = await json(adminOverview);
+  check("Admin xem được toàn bộ danh mục và sự cố", adminOverview.status === 200 && Array.isArray(adminOverviewJson.data) && Array.isArray(adminOverviewJson.data[0]?.problemTypes), `HTTP ${adminOverview.status}`);
 
   const createDeviceResponse = await fetch(`${base}/admin/catalog/device-types`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ name: `Thiết bị tích hợp ${unique}`, description: "Dữ liệu test" }) });
   const createdDevice = await json(createDeviceResponse);
@@ -54,10 +57,13 @@ try {
   const massAssignment = await fetch(`${base}/admin/catalog/device-types`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ name: `Thiết bị giả ${unique}`, createdAt: "2000-01-01", id: "1" }) });
   check("Admin DTO cũng chặn mass assignment", massAssignment.status === 422, `HTTP ${massAssignment.status}`);
 
-  const createProblemResponse = await fetch(`${base}/admin/catalog/problem-types`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ deviceTypeId: createdDevice.data.id, name: `Sự cố tích hợp ${unique}`, description: "Dữ liệu test", estimatedDurationMinutes: 45 }) });
+  const skill = await prisma.skill.findFirstOrThrow({ where: { isActive: true } });
+  const createProblemResponse = await fetch(`${base}/admin/catalog/problem-types`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ deviceTypeId: createdDevice.data.id, name: `Sự cố tích hợp ${unique}`, description: "Dữ liệu test", estimatedDurationMinutes: 45, requiredSkillIds: [skill.id.toString()] }) });
   const createdProblem = await json(createProblemResponse);
   testProblemId = BigInt(createdProblem.data.id);
   check("Admin tạo loại sự cố", createProblemResponse.status === 201, `HTTP ${createProblemResponse.status}`);
+  const mappingCount = await prisma.problemRequiredSkill.count({ where: { problemTypeId: testProblemId, skillId: skill.id } });
+  check("Sự cố được liên kết kỹ năng phục vụ Matching", mappingCount === 1, `mappings=${mappingCount}`);
 
   const disableProblem = await fetch(`${base}/admin/catalog/problem-types/${createdProblem.data.id}`, { method: "PATCH", headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ isActive: false }) });
   check("Admin vô hiệu hóa sự cố", disableProblem.status === 200 && (await json(disableProblem)).data.isActive === false, `HTTP ${disableProblem.status}`);
@@ -67,7 +73,7 @@ try {
   const auditCount = await prisma.securityAuditLog.count({ where: { userId: admin.id, eventType: "ADMIN_ACTION" } });
   check("Hành động quản trị được audit thực tế", auditCount >= 3, `audit=${auditCount}`);
 } finally {
-  if (testProblemId) await prisma.problemType.deleteMany({ where: { id: testProblemId } });
+  if (testProblemId) { await prisma.problemRequiredSkill.deleteMany({ where: { problemTypeId: testProblemId } }); await prisma.problemType.deleteMany({ where: { id: testProblemId } }); }
   if (testDeviceId) await prisma.deviceType.deleteMany({ where: { id: testDeviceId } });
   if (userIds.length > 0) {
     await prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } });

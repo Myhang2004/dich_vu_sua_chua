@@ -15,6 +15,7 @@ import { AdminTechniciansPage } from './pages/AdminTechniciansPage'
 import { AdminTechnicianDetailPage } from './pages/AdminTechnicianDetailPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
 import { AdminUserDetailPage } from './pages/AdminUserDetailPage'
+import { AdminCatalogPage } from './pages/AdminCatalogPage'
 
 function homeForRole(role?: string) { if (role === 'ADMIN') return '/admin'; return '/app' }
 function StartRoute() { const { user } = useAuth(); return <Navigate to={user ? homeForRole(user.role) : '/login'} replace /> }
@@ -27,7 +28,7 @@ export default function App() {
     <Route element={<ProtectedRoute />}><Route path="/forbidden" element={<ForbiddenPage />} /></Route>
     <Route element={<RoleRoute allowedRoles={['CUSTOMER', 'TECHNICIAN']} />}><Route path="/app" element={<RoleDashboard />} /></Route>
     <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/requests/new" element={<CreateServiceRequestPage />} /><Route path="/requests/:id/submitted" element={<SubmittedRequestPage />} /><Route path="/requests/:id/matches" element={<MatchingResultsPage />} /><Route path="/bookings/:id" element={<BookingStatusPage />} /></Route>
-    <Route element={<RoleRoute allowedRoles={['ADMIN']} />}><Route path="/admin" element={<AdminDashboardPage />} /><Route path="/admin/users" element={<AdminUsersPage />} /><Route path="/admin/users/:id" element={<AdminUserDetailPage />} /><Route path="/admin/technicians" element={<AdminTechniciansPage />} /><Route path="/admin/technicians/:id" element={<AdminTechnicianDetailPage />} /></Route>
+    <Route element={<RoleRoute allowedRoles={['ADMIN']} />}><Route path="/admin" element={<AdminDashboardPage />} /><Route path="/admin/users" element={<AdminUsersPage />} /><Route path="/admin/users/:id" element={<AdminUserDetailPage />} /><Route path="/admin/technicians" element={<AdminTechniciansPage />} /><Route path="/admin/technicians/:id" element={<AdminTechnicianDetailPage />} /><Route path="/admin/catalog" element={<AdminCatalogPage />} /></Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 }

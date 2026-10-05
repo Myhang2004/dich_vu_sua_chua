@@ -22,6 +22,7 @@ export const createProblemTypeSchema = z.object({
   name: z.string().trim().min(2).max(200),
   description: z.string().trim().max(5000).optional(),
   estimatedDurationMinutes: z.coerce.number().int().min(15).max(1440),
+  requiredSkillIds: z.array(idSchema).max(20).default([]).refine((ids) => new Set(ids).size === ids.length, "Kỹ năng bị trùng"),
 }).strict();
 
 export const updateProblemTypeSchema = z.object({
@@ -29,6 +30,7 @@ export const updateProblemTypeSchema = z.object({
   description: z.string().trim().max(5000).nullable().optional(),
   estimatedDurationMinutes: z.coerce.number().int().min(15).max(1440).optional(),
   isActive: z.boolean().optional(),
+  requiredSkillIds: z.array(idSchema).max(20).refine((ids) => new Set(ids).size === ids.length, "Kỹ năng bị trùng").optional(),
 }).strict().refine((data) => Object.keys(data).length > 0, "Phải có ít nhất một trường cần cập nhật");
 
 export type CreateDeviceTypeInput = z.infer<typeof createDeviceTypeSchema>;
