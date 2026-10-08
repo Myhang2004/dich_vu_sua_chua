@@ -17,6 +17,9 @@ const adminEmail = `admin-auth-${unique}@example.test`;
 const customerEmail = `customer-auth-${unique}@example.test`;
 const technicianEmail = `technician-auth-${unique}@example.test`;
 const createdUserIds: bigint[] = [];
+let createdDeviceTypeId: bigint | undefined;
+let createdProblemTypeId: bigint | undefined;
+let createdRequestId: bigint | undefined;
 
 const server = app.listen(0, "127.0.0.1");
 await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -42,6 +45,32 @@ try {
   ]);
   createdUserIds.push(admin.id, customer.id, technician.id);
   await prisma.technicianProfile.create({ data: { userId: technician.id, approvalStatus: "APPROVED", workingStatus: "AVAILABLE", baseLatitude: 16.0544, baseLongitude: 108.2022, approvedByUserId: admin.id, approvedAt: new Date() } });
+  const deviceType = await prisma.deviceType.create({ data: { name: `Thiết bị Admin Test ${unique}`, isActive: true } });
+  createdDeviceTypeId = deviceType.id;
+  const problemType = await prisma.problemType.create({ data: { deviceTypeId: deviceType.id, name: `Sự cố Admin Test ${unique}`, estimatedDurationMinutes: 60, isActive: true } });
+  createdProblemTypeId = problemType.id;
+  const preferredStartAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const request = await prisma.serviceRequest.create({
+    data: {
+      code: `AR-${Date.now().toString().slice(-10)}`,
+      customerId: customer.id,
+      deviceTypeId: deviceType.id,
+      problemTypeId: problemType.id,
+      title: `Yêu cầu quản trị ${unique}`,
+      description: "Dữ liệu tạm phục vụ kiểm thử màn hình quản trị yêu cầu",
+      preferredStartAt,
+      preferredEndAt: new Date(preferredStartAt.getTime() + 2 * 60 * 60 * 1000),
+      estimatedDurationMinutes: 60,
+      contactName: customer.fullName,
+      contactPhone: "0901000000",
+      addressLine: "01 Đường kiểm thử",
+      city: "Đà Nẵng",
+      latitude: 16.0544,
+      longitude: 108.2022,
+      statusHistory: { create: { toStatus: "PENDING", action: "CREATED", changedByUserId: customer.id } },
+    },
+  });
+  createdRequestId = request.id;
 
   const wrongPassword = await login(adminEmail, "Wrong-Password-2026!");
   check("Admin nhập sai mật khẩu bị từ chối", wrongPassword.response.status === 401, `HTTP ${wrongPassword.response.status}`);
@@ -64,6 +93,12 @@ try {
   check("Admin đọc được danh sách kỹ thuật viên", technicians.status === 200 && Array.isArray(techniciansJson?.data?.items), `HTTP ${technicians.status}`);
   const detail = await fetch(`${base}/admin/technicians/${technician.id}`, { headers: { authorization: `Bearer ${adminToken}` } });
   check("Admin xem được chi tiết hồ sơ kỹ thuật viên", detail.status === 200, `HTTP ${detail.status}`);
+  const adminRequests = await fetch(`${base}/admin/requests?search=${encodeURIComponent(unique)}&page=1&pageSize=10`, { headers: { authorization: `Bearer ${adminToken}` } });
+  const adminRequestsJson = await responseBody(adminRequests);
+  check("Admin tìm kiếm được danh sách yêu cầu", adminRequests.status === 200 && adminRequestsJson?.data?.items?.some((item: any) => item.id === request.id.toString()), `HTTP ${adminRequests.status}`);
+  const adminRequestDetail = await fetch(`${base}/admin/requests/${request.id}`, { headers: { authorization: `Bearer ${adminToken}` } });
+  const adminRequestDetailJson = await responseBody(adminRequestDetail);
+  check("Admin xem được chi tiết và lịch sử yêu cầu", adminRequestDetail.status === 200 && adminRequestDetailJson?.data?.code === request.code && Array.isArray(adminRequestDetailJson?.data?.statusHistory), `HTTP ${adminRequestDetail.status}`);
 
   const technicianLogin = await login(technicianEmail, password);
   const technicianToken = technicianLogin.json?.data?.accessToken as string;
@@ -86,6 +121,8 @@ try {
   check("Customer bị chặn khỏi Dashboard Admin", forbiddenDashboard.status === 403, `HTTP ${forbiddenDashboard.status}`);
   const forbiddenTechnicians = await fetch(`${base}/admin/technicians`, { headers: { authorization: `Bearer ${customerToken}` } });
   check("Customer bị chặn khỏi quản lý kỹ thuật viên", forbiddenTechnicians.status === 403, `HTTP ${forbiddenTechnicians.status}`);
+  const forbiddenRequests = await fetch(`${base}/admin/requests`, { headers: { authorization: `Bearer ${customerToken}` } });
+  check("Customer bị chặn khỏi quản trị yêu cầu", forbiddenRequests.status === 403, `HTTP ${forbiddenRequests.status}`);
   const users = await fetch(`${base}/admin/users?page=1&pageSize=10`, { headers: { authorization: `Bearer ${adminToken}` } });
   const usersJson = await responseBody(users);
   check("Admin đọc được danh sách khách hàng", users.status === 200 && usersJson?.data?.items?.some((item: any) => item.id === customer.id.toString()), `HTTP ${users.status}`);
@@ -112,6 +149,12 @@ try {
   check("Đăng nhập Admin được ghi nhật ký bảo mật", auditCount === 1, `audit=${auditCount}`);
 } finally {
   if (createdUserIds.length > 0) {
+    if (createdRequestId) {
+      await prisma.serviceRequestStatusHistory.deleteMany({ where: { serviceRequestId: createdRequestId } });
+      await prisma.serviceRequest.deleteMany({ where: { id: createdRequestId } });
+    }
+    if (createdProblemTypeId) await prisma.problemType.deleteMany({ where: { id: createdProblemTypeId } });
+    if (createdDeviceTypeId) await prisma.deviceType.deleteMany({ where: { id: createdDeviceTypeId } });
     await prisma.$transaction([
       prisma.refreshToken.deleteMany({ where: { userId: { in: createdUserIds } } }),
       prisma.securityAuditLog.deleteMany({ where: { userId: { in: createdUserIds } } }),
