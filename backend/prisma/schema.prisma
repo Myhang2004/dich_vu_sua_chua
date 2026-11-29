@@ -3,6 +3,84 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+enum IncidentAiAnalysisStatus {
+  RESERVED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+}
+
+model IncidentAiSettings {
+  id Int @id @db.UnsignedTinyInt
+  enabled Boolean @default(false)
+  freeTierConfirmed Boolean @default(false) @map("free_tier_confirmed")
+  model String @default("gemini-3.5-flash-lite") @db.VarChar(80)
+  fallbackEnabled Boolean @default(false) @map("fallback_enabled")
+  userDailyLimit Int @default(10) @map("user_daily_limit") @db.UnsignedInt
+  userMinuteLimit Int @default(3) @map("user_minute_limit") @db.UnsignedInt
+  globalDailyLimit Int @default(100) @map("global_daily_limit") @db.UnsignedInt
+  globalConcurrency Int @default(2) @map("global_concurrency") @db.UnsignedTinyInt
+  version Int @default(1) @db.UnsignedInt
+  updatedByUserId BigInt? @map("updated_by_user_id") @db.UnsignedBigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy User? @relation(fields:[updatedByUserId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"ai_settings_editor_fk")
+  @@map("incident_ai_settings")
+}
+
+model IncidentAiDailyUsage {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  scopeKey String @map("scope_key") @db.VarChar(40)
+  customerId BigInt? @map("customer_id") @db.UnsignedBigInt
+  quotaDay DateTime @map("quota_day") @db.Date
+  reservedCount Int @default(0) @map("reserved_count") @db.UnsignedInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  customer User? @relation(fields:[customerId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"ai_usage_customer_fk")
+  @@unique([scopeKey,quotaDay],map:"ai_usage_scope_day_uq")
+  @@index([customerId,quotaDay],map:"ai_usage_customer_day_idx")
+  @@map("incident_ai_daily_usage")
+}
+
+model IncidentAiAnalysis {
+  id String @id @db.VarChar(36)
+  customerId BigInt @map("customer_id") @db.UnsignedBigInt
+  deviceTypeId BigInt @map("device_type_id") @db.UnsignedBigInt
+  serviceRequestId BigInt? @map("service_request_id") @db.UnsignedBigInt
+  idempotencyKey String @map("idempotency_key") @db.VarChar(36)
+  inputHash String @map("input_hash") @db.Char(64)
+  activeUserKey String? @unique(map:"ai_analysis_active_user_uq") @map("active_user_key") @db.VarChar(40)
+  status IncidentAiAnalysisStatus @default(RESERVED)
+  description String? @db.VarChar(2000)
+  imageMetadata Json @map("image_metadata")
+  catalogSnapshot Json @map("catalog_snapshot")
+  requestedModel String @map("requested_model") @db.VarChar(80)
+  returnedModel String? @map("returned_model") @db.VarChar(100)
+  promptVersion String @map("prompt_version") @db.VarChar(40)
+  settingsVersion Int @map("settings_version") @db.UnsignedInt
+  quotaDay DateTime @map("quota_day") @db.Date
+  result Json?
+  errorCode String? @map("error_code") @db.VarChar(100)
+  leaseToken String? @map("lease_token") @db.VarChar(36)
+  leaseUntil DateTime? @map("lease_until") @db.DateTime(3)
+  startedAt DateTime? @map("started_at") @db.DateTime(3)
+  finishedAt DateTime? @map("finished_at") @db.DateTime(3)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  customer User @relation(fields:[customerId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"ai_analysis_customer_fk")
+  deviceType DeviceType @relation(fields:[deviceTypeId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"ai_analysis_device_fk")
+  serviceRequest ServiceRequest? @relation(fields:[serviceRequestId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"ai_analysis_request_fk")
+  @@unique([customerId,idempotencyKey],map:"ai_analysis_idempotency_uq")
+  @@index([customerId,createdAt],map:"ai_analysis_customer_time_idx")
+  @@index([status,leaseUntil],map:"ai_analysis_lease_idx")
+  @@index([serviceRequestId],map:"ai_analysis_request_idx")
+  @@index([deviceTypeId],map:"ai_analysis_device_idx")
+  @@index([expiresAt],map:"ai_analysis_expiry_idx")
+  @@map("incident_ai_analyses")
+}
+
 datasource db {
   provider = "mysql"
 }
@@ -11,6 +89,43 @@ enum UserRole {
   CUSTOMER
   TECHNICIAN
   ADMIN
+}
+
+enum PaymentPurpose {
+  INSPECTION
+  REPAIR
+}
+
+enum PaymentProvider {
+  PAYPAL
+}
+
+enum PaymentEnvironment {
+  SANDBOX
+}
+
+enum PaymentTransactionStatus {
+  PREPARED
+  CREATING
+  CREATED
+  APPROVED
+  CAPTURING
+  PENDING
+  RECONCILING
+  COMPLETED
+  FAILED
+  CANCELLED
+  EXPIRED
+  NEEDS_REVIEW
+}
+
+enum PaymentWebhookStatus {
+  RECEIVED
+  VERIFIED
+  PROCESSED
+  IGNORED
+  REJECTED
+  RETRY
 }
 
 enum UserStatus {
@@ -57,6 +172,39 @@ enum ServiceRequestStatus {
   COMPLETED
   CANCELLED
   NO_TECHNICIAN_FOUND
+  REPAIR_DECLINED
+  CLOSED
+}
+
+enum AssignmentStatus {
+  SELECTING_PREFERRED
+  WAITING_PREFERRED
+  OPEN_FOR_CLAIM
+  AUTO_ASSIGNING
+  ASSIGNED
+  NEEDS_ADMIN
+  CANCELLED
+}
+
+enum ServiceLifecycle {
+  WAITING_SERVICE
+  TRAVELING
+  INSPECTING
+  AWAITING_QUOTE_APPROVAL
+  QUOTE_APPROVED
+  REPAIRING
+  AWAITING_CUSTOMER_CONFIRMATION
+  COMPLETED
+  CANCELLED
+  REPAIR_DECLINED
+  CLOSED
+}
+
+enum AssignmentSource {
+  PREFERRED
+  CLAIM
+  AUTO
+  ADMIN
 }
 
 enum RequestImageType {
@@ -147,7 +295,12 @@ model User {
   technicianReviews      Review[]                      @relation("TechnicianUserReviews")
   statusChanges          ServiceRequestStatusHistory[]
 
+  paymentTransactions PaymentTransaction[]
+  incidentAiAnalyses IncidentAiAnalysis[]
+  incidentAiUsage IncidentAiDailyUsage[]
+  editedIncidentAiSettings IncidentAiSettings[]
   @@map("users")
+  reviewVouchers ReviewVoucher[]
 }
 
 model CustomerAddress {
@@ -182,6 +335,10 @@ model TechnicianProfile {
   serviceRadiusKm   Decimal                  @default(15) @map("service_radius_km") @db.Decimal(5, 2)
   baseLatitude      Decimal                  @map("base_latitude") @db.Decimal(10, 7)
   baseLongitude     Decimal                  @map("base_longitude") @db.Decimal(10, 7)
+  baseAddressLine   String?                  @map("base_address_line") @db.VarChar(500)
+  baseWard          String?                  @map("base_ward") @db.VarChar(100)
+  baseDistrict      String?                  @map("base_district") @db.VarChar(100)
+  baseCity          String?                  @map("base_city") @db.VarChar(100)
   averageRating     Decimal                  @default(0) @map("average_rating") @db.Decimal(3, 2)
   reviewCount       Int                      @default(0) @map("review_count") @db.UnsignedInt
   completedJobCount Int                      @default(0) @map("completed_job_count") @db.UnsignedInt
@@ -273,12 +430,14 @@ model DeviceType {
   name        String   @unique @db.VarChar(150)
   description String?  @db.Text
   iconUrl     String?  @map("icon_url") @db.VarChar(500)
+  inspectionFee Decimal @default(0) @map("inspection_fee") @db.Decimal(12, 2)
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   problemTypes    ProblemType[]
   serviceRequests ServiceRequest[]
+  incidentAiAnalyses IncidentAiAnalysis[]
 
   @@map("device_types")
 }
@@ -326,9 +485,36 @@ model ServiceRequest {
   description              String               @db.Text
   priority                 ServicePriority      @default(NORMAL)
   status                   ServiceRequestStatus @default(PENDING)
+  serviceStatus            ServiceLifecycle @default(WAITING_SERVICE) @map("service_status")
+  assignmentStatus         AssignmentStatus @default(SELECTING_PREFERRED) @map("assignment_status")
+  assignmentSource         AssignmentSource? @map("assignment_source")
+  scheduleVersion          Int @default(1) @map("schedule_version") @db.UnsignedInt
+  autoAssignLeadHours       Int @default(12) @map("auto_assign_lead_hours") @db.UnsignedInt
+  autoAssignAt              DateTime? @map("auto_assign_at") @db.DateTime(3)
+  assignmentExcludedTechnicianIds Json? @map("assignment_excluded_technician_ids")
+  assignmentFailureReason String? @map("assignment_failure_reason") @db.VarChar(500)
   preferredStartAt         DateTime             @map("preferred_start_at") @db.DateTime(3)
   preferredEndAt           DateTime             @map("preferred_end_at") @db.DateTime(3)
   estimatedDurationMinutes Int                  @map("estimated_duration_minutes") @db.UnsignedInt
+  inspectionFee            Decimal              @default(0) @map("inspection_fee") @db.Decimal(12, 2)
+  repairDeclinedReason     String?              @map("repair_declined_reason") @db.VarChar(500)
+  inspectionPaymentStatus  String?              @map("inspection_payment_status") @db.VarChar(20)
+  inspectionPaymentMethod String? @map("inspection_payment_method") @db.VarChar(20)
+  isTestRequest Boolean @default(false) @map("is_test_request")
+  demoTimeEnabled Boolean @default(false) @map("demo_time_enabled")
+  repairPaymentStatus String? @map("repair_payment_status") @db.VarChar(20)
+  repairAmountDue Decimal? @map("repair_amount_due") @db.Decimal(12,2)
+  repairPaymentMethod String? @map("repair_payment_method") @db.VarChar(20)
+  repairPaidAt DateTime? @map("repair_paid_at") @db.DateTime(3)
+  repairCollectedBy BigInt? @map("repair_collected_by") @db.UnsignedBigInt
+  repairReceiptNote String? @map("repair_receipt_note") @db.VarChar(500)
+  repairDemoStatus String? @map("repair_demo_status") @db.VarChar(20)
+  repairDemoVersion Int @default(0) @map("repair_demo_version")
+  inspectionAmountDue      Decimal?             @map("inspection_amount_due") @db.Decimal(12, 2)
+  inspectionPaidAt         DateTime?            @map("inspection_paid_at") @db.DateTime(3)
+  inspectionCollectedBy    BigInt?              @map("inspection_collected_by") @db.UnsignedBigInt
+  inspectionReceiptNote    String?              @map("inspection_receipt_note") @db.VarChar(500)
+  closedAt                 DateTime?            @map("closed_at") @db.DateTime(3)
   contactName              String               @map("contact_name") @db.VarChar(150)
   contactPhone             String               @map("contact_phone") @db.VarChar(20)
   addressLine              String               @map("address_line") @db.VarChar(500)
@@ -360,12 +546,136 @@ model ServiceRequest {
   completion         RepairCompletion?
   review             Review?
   statusHistory      ServiceRequestStatusHistory[]
+  transferDemo       InspectionTransferDemo?
+  bankTransfer InspectionBankTransfer?
+  paymentTransactions PaymentTransaction[]
+  assignmentEvents AssignmentEvent[]
+  dispatchNotifications DispatchNotification[]
+  issuedVouchers ReviewVoucher[] @relation("VoucherSourceRequest")
+  voucherRedemptions VoucherRedemption[]
+  incidentAiAnalyses IncidentAiAnalysis[]
 
   @@index([customerId, status])
+  @@index([assignmentStatus,autoAssignAt],map:"service_requests_dispatch_due_idx")
   @@index([assignedTechnicianUserId, status])
   @@index([problemTypeId, status])
   @@index([preferredStartAt])
   @@map("service_requests")
+}
+
+// New tables only. Existing request payment columns remain the compatibility projection.
+model PaymentTransaction {
+  id String @id @db.VarChar(36)
+  serviceRequestId BigInt @map("service_request_id") @db.UnsignedBigInt
+  initiatedByUserId BigInt @map("initiated_by_user_id") @db.UnsignedBigInt
+  purpose PaymentPurpose
+  provider PaymentProvider @default(PAYPAL)
+  environment PaymentEnvironment @default(SANDBOX)
+  status PaymentTransactionStatus @default(PREPARED)
+  amountVnd Decimal @map("amount_vnd") @db.Decimal(12,2)
+  amountUsd Decimal @map("amount_usd") @db.Decimal(12,2)
+  exchangeRate Decimal @map("exchange_rate") @db.Decimal(12,2)
+  currency String @default("USD") @db.Char(3)
+  paypalOrderId String? @map("paypal_order_id") @db.VarChar(100)
+  paypalCaptureId String? @map("paypal_capture_id") @db.VarChar(100)
+  createRequestKey String @unique(map:"pay_create_key_uq") @map("create_request_key") @db.VarChar(36)
+  captureRequestKey String @unique(map:"pay_capture_key_uq") @map("capture_request_key") @db.VarChar(36)
+  // Intentionally excludes provider/environment so a future provider cannot compete.
+  activePaymentKey String? @unique(map:"pay_active_key_uq") @map("active_payment_key") @db.VarChar(100)
+  verifiedAt DateTime? @map("verified_at") @db.DateTime(3)
+  paidAt DateTime? @map("paid_at") @db.DateTime(3)
+  expiresAt DateTime? @map("expires_at") @db.DateTime(3)
+  nextReconcileAt DateTime? @map("next_reconcile_at") @db.DateTime(3)
+  lastErrorCode String? @map("last_error_code") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Restrict)
+  initiatedBy User @relation(fields:[initiatedByUserId],references:[id],onDelete:Restrict)
+  events PaymentTransactionEvent[]
+  webhookEvents PaymentWebhookEvent[]
+  voucherRedemption VoucherRedemption?
+  @@unique([provider,environment,paypalOrderId],map:"pay_order_uq")
+  @@unique([provider,environment,paypalCaptureId],map:"pay_capture_uq")
+  @@index([serviceRequestId,purpose,status],map:"pay_request_status_idx")
+  @@index([status,nextReconcileAt],map:"pay_reconcile_idx")
+  @@map("payment_transactions")
+}
+
+model PaymentTransactionEvent {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  paymentTransactionId String @map("payment_transaction_id") @db.VarChar(36)
+  type String @db.VarChar(100)
+  fromStatus PaymentTransactionStatus? @map("from_status")
+  toStatus PaymentTransactionStatus? @map("to_status")
+  // Only sanitized audit details; never credentials, tokens, or full payer data.
+  metadata Json?
+  deduplicationKey String? @unique(map:"pay_event_dedupe_uq") @map("deduplication_key") @db.VarChar(150)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  paymentTransaction PaymentTransaction @relation(fields:[paymentTransactionId],references:[id],onDelete:Restrict)
+  @@index([paymentTransactionId,createdAt],map:"pay_event_history_idx")
+  @@map("payment_transaction_events")
+}
+
+// Storage foundation only: no webhook endpoint or processor in phase 1.
+model PaymentWebhookEvent {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  provider PaymentProvider @default(PAYPAL)
+  environment PaymentEnvironment @default(SANDBOX)
+  providerEventId String @map("provider_event_id") @db.VarChar(150)
+  paymentTransactionId String? @map("payment_transaction_id") @db.VarChar(36)
+  eventType String @map("event_type") @db.VarChar(100)
+  resourceId String? @map("resource_id") @db.VarChar(100)
+  status PaymentWebhookStatus @default(RECEIVED)
+  verificationStatus String? @map("verification_status") @db.VarChar(30)
+  payloadHash String @map("payload_hash") @db.Char(64)
+  // Minimal normalized data for retries; no raw authentication headers.
+  metadata Json?
+  attempts Int @default(0) @db.UnsignedInt
+  nextAttemptAt DateTime? @map("next_attempt_at") @db.DateTime(3)
+  lastErrorCode String? @map("last_error_code") @db.VarChar(100)
+  verifiedAt DateTime? @map("verified_at") @db.DateTime(3)
+  processedAt DateTime? @map("processed_at") @db.DateTime(3)
+  receivedAt DateTime @default(now()) @map("received_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  paymentTransaction PaymentTransaction? @relation(fields:[paymentTransactionId],references:[id],onDelete:Restrict)
+  @@unique([provider,environment,providerEventId],map:"pay_webhook_event_uq")
+  @@index([status,nextAttemptAt],map:"pay_webhook_retry_idx")
+  @@map("payment_webhook_events")
+}
+
+model InspectionBankTransfer {
+  purpose String @default("INSPECTION") @db.VarChar(20)
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt @unique @map("service_request_id") @db.UnsignedBigInt
+  status String @default("READY") @db.VarChar(20)
+  amount Decimal @db.Decimal(12,2)
+  reference String @unique @db.VarChar(50)
+  bankBin String @map("bank_bin") @db.VarChar(6)
+  bankName String @map("bank_name") @db.VarChar(100)
+  accountNumber String @map("account_number") @db.VarChar(30)
+  accountName String @map("account_name") @db.VarChar(150)
+  reportVersion Int @default(0) @map("report_version")
+  customerNote String? @map("customer_note") @db.VarChar(500)
+  reviewNote String? @map("review_note") @db.VarChar(500)
+  transactionId String? @unique @map("transaction_id") @db.VarChar(100)
+  reportedAt DateTime? @map("reported_at") @db.DateTime(3)
+  reviewedAt DateTime? @map("reviewed_at") @db.DateTime(3)
+  reviewedBy BigInt? @map("reviewed_by") @db.UnsignedBigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Cascade)
+  @@index([status,reportedAt])
+  @@map("inspection_bank_transfers")
+}
+
+model InspectionTransferDemo {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt @unique @map("service_request_id") @db.UnsignedBigInt
+  state Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+
+  @@map("inspection_transfer_demos")
 }
 
 model ServiceRequestImage {
@@ -381,6 +691,43 @@ model ServiceRequestImage {
 
   @@index([serviceRequestId, imageType])
   @@map("service_request_images")
+}
+
+model AssignmentPolicy {
+  id Int @id @default(1)
+  autoAssignLeadHours Int @default(12) @map("auto_assign_lead_hours")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  @@map("assignment_policies")
+}
+
+model AssignmentEvent {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  serviceRequestId BigInt @map("service_request_id") @db.UnsignedBigInt
+  scheduleVersion Int @map("schedule_version") @db.UnsignedInt
+  action String @db.VarChar(100)
+  note String? @db.VarChar(1000)
+  metadata Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Cascade)
+  @@index([serviceRequestId,createdAt])
+  @@map("assignment_events")
+}
+
+model DispatchNotification {
+  id BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  userId BigInt @map("user_id") @db.UnsignedBigInt
+  serviceRequestId BigInt @map("service_request_id") @db.UnsignedBigInt
+  title String @db.VarChar(200)
+  body String @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  readAt DateTime? @map("read_at") @db.DateTime(3)
+  emailPending Boolean @default(false) @map("email_pending")
+  emailSentAt DateTime? @map("email_sent_at") @db.DateTime(3)
+  emailNextAttemptAt DateTime? @map("email_next_attempt_at") @db.DateTime(3)
+  emailAttempts Int @default(0) @map("email_attempts")
+  serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Cascade)
+  @@index([userId,createdAt])
+  @@map("dispatch_notifications")
 }
 
 model MatchingConfig {
@@ -408,6 +755,7 @@ model MatchingConfig {
 }
 
 model MatchingRun {
+  scheduleVersion Int @default(1) @map("schedule_version") @db.UnsignedInt
   id               BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
   serviceRequestId BigInt            @map("service_request_id") @db.UnsignedBigInt
   matchingConfigId BigInt            @map("matching_config_id") @db.UnsignedBigInt
@@ -459,6 +807,8 @@ model TechnicianMatch {
 }
 
 model Booking {
+  scheduleVersion Int @default(1) @map("schedule_version") @db.UnsignedInt
+  assignmentSource AssignmentSource @default(PREFERRED) @map("assignment_source")
   id                 BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
   serviceRequestId   BigInt        @map("service_request_id") @db.UnsignedBigInt
   technicianId       BigInt        @map("technician_id") @db.UnsignedBigInt
@@ -507,6 +857,9 @@ model Quotation {
   diagnosticId     BigInt          @map("diagnostic_id") @db.UnsignedBigInt
   technicianId     BigInt          @map("technician_id") @db.UnsignedBigInt
   version          Int             @db.UnsignedInt
+  diagnosisSnapshot String?        @map("diagnosis_snapshot") @db.Text
+  solutionSnapshot String?         @map("solution_snapshot") @db.Text
+  technicianResponse String?       @map("technician_response") @db.VarChar(2000)
   status           QuotationStatus @default(DRAFT)
   laborCost        Decimal         @default(0) @map("labor_cost") @db.Decimal(12, 2)
   additionalCost   Decimal         @default(0) @map("additional_cost") @db.Decimal(12, 2)
@@ -534,6 +887,7 @@ model QuotationItem {
   id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
   quotationId BigInt            @map("quotation_id") @db.UnsignedBigInt
   itemType    QuotationItemType @map("item_type")
+  isInspectionFee Boolean       @default(false) @map("is_inspection_fee")
   name        String            @db.VarChar(200)
   description String?           @db.VarChar(500)
   quantity    Decimal           @db.Decimal(10, 2)
@@ -585,6 +939,7 @@ model Review {
   serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Restrict)
   customer       User           @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Restrict)
   technician     User           @relation("TechnicianUserReviews", fields: [technicianUserId], references: [id], onDelete: Restrict)
+  rewardVoucher ReviewVoucher?
 
   @@index([technicianUserId, status])
   @@map("reviews")
@@ -643,4 +998,45 @@ model SecurityAuditLog {
   @@index([userId, createdAt])
   @@index([eventType, createdAt])
   @@map("security_audit_logs")
+}
+model ReviewVoucher {
+  id String @id @db.VarChar(36)
+  code String @unique(map:"voucher_code_uq") @db.VarChar(40)
+  customerId BigInt @map("customer_id") @db.UnsignedBigInt
+  sourceReviewId BigInt @unique(map:"voucher_review_uq") @map("source_review_id") @db.UnsignedBigInt
+  sourceServiceRequestId BigInt @map("source_service_request_id") @db.UnsignedBigInt
+  status String @default("AVAILABLE") @db.VarChar(20)
+  percent Int @default(10) @db.UnsignedTinyInt
+  issuedAt DateTime @default(now()) @map("issued_at") @db.DateTime(3)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  usedAt DateTime? @map("used_at") @db.DateTime(3)
+  customer User @relation(fields:[customerId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_customer_fk")
+  sourceReview Review @relation(fields:[sourceReviewId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_review_fk")
+  sourceRequest ServiceRequest @relation("VoucherSourceRequest",fields:[sourceServiceRequestId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_source_request_fk")
+  redemptions VoucherRedemption[]
+  @@index([customerId,status,expiresAt],map:"voucher_wallet_idx")
+  @@map("review_vouchers")
+}
+
+model VoucherRedemption {
+  id String @id @db.VarChar(36)
+  voucherId String @map("voucher_id") @db.VarChar(36)
+  serviceRequestId BigInt @map("service_request_id") @db.UnsignedBigInt
+  purpose String @db.VarChar(20)
+  status String @default("RESERVED") @db.VarChar(20)
+  activeVoucherKey String? @unique(map:"voucher_active_uq") @map("active_voucher_key") @db.VarChar(36)
+  activePaymentKey String? @unique(map:"voucher_payment_uq") @map("active_payment_key") @db.VarChar(100)
+  paymentTransactionId String? @unique(map:"voucher_paypal_uq") @map("payment_transaction_id") @db.VarChar(36)
+  grossAmountVnd Decimal @map("gross_amount_vnd") @db.Decimal(12,2)
+  inspectionBaseVnd Decimal @map("inspection_base_vnd") @db.Decimal(12,2)
+  discountAmountVnd Decimal @map("discount_amount_vnd") @db.Decimal(12,2)
+  netAmountVnd Decimal @map("net_amount_vnd") @db.Decimal(12,2)
+  reservedAt DateTime @default(now()) @map("reserved_at") @db.DateTime(3)
+  usedAt DateTime? @map("used_at") @db.DateTime(3)
+  releasedAt DateTime? @map("released_at") @db.DateTime(3)
+  voucher ReviewVoucher @relation(fields:[voucherId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_redemption_voucher_fk")
+  serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_redemption_request_fk")
+  paymentTransaction PaymentTransaction? @relation(fields:[paymentTransactionId],references:[id],onDelete:Restrict,onUpdate:Cascade,map:"voucher_redemption_paypal_fk")
+  @@index([serviceRequestId,purpose,status],map:"voucher_request_idx")
+  @@map("voucher_redemptions")
 }

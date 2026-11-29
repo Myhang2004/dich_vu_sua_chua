@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {lookupLocation,parseLocations} from '../modules/location/location.routes.js';
+const feature={geometry:{coordinates:[108.2,16.05]},properties:{street:'Đường mẫu',district:'Hải Châu',city:'Đà Nẵng'}};
+assert.equal(parseLocations({features:[feature]}).length,1);
+assert.equal(parseLocations({features:[{geometry:{coordinates:[105.8,21]}}]}).length,0);
+assert.deepEqual(parseLocations({features:[null,{geometry:{coordinates:{}}}]}),[]);
+assert.deepEqual(parseLocations({}),[]);
+let calls=0;
+const fake:typeof fetch=async()=>{calls++;return new Response(JSON.stringify({features:[feature]}))};
+const a=await lookupLocation('/api/',{q:'fixture address'},fake);
+const b=await lookupLocation('/api/',{q:'fixture address'},fake);
+assert.deepEqual(a,b);assert.equal(calls,1);
+await assert.rejects(lookupLocation('/api/',{q:'different fixture'},fake),e=>(e as any).statusCode===429);
+console.log('PASS location parsing: valid, out of area, malformed, empty; cache; upstream throttle');

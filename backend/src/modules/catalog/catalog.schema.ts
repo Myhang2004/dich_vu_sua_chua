@@ -8,6 +8,7 @@ export const createDeviceTypeSchema = z.object({
   name: z.string().trim().min(2).max(150),
   description: z.string().trim().max(5000).optional(),
   iconUrl: z.string().trim().url().max(500).optional(),
+  inspectionFee: z.coerce.number().min(0).max(10_000_000).default(0),
 }).strict();
 
 export const updateDeviceTypeSchema = z.object({
@@ -15,6 +16,7 @@ export const updateDeviceTypeSchema = z.object({
   description: z.string().trim().max(5000).nullable().optional(),
   iconUrl: z.string().trim().url().max(500).nullable().optional(),
   isActive: z.boolean().optional(),
+  inspectionFee: z.coerce.number().min(0).max(10_000_000).optional(),
 }).strict().refine((data) => Object.keys(data).length > 0, "Phải có ít nhất một trường cần cập nhật");
 
 export const createProblemTypeSchema = z.object({

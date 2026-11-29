@@ -1,0 +1,53 @@
+-- PREPARED ONLY. Do not apply to the main database.
+-- Additive storage; no existing request/payment/review data is updated.
+CREATE TABLE `review_vouchers` (
+ `id` VARCHAR(36) NOT NULL,
+ `code` VARCHAR(40) NOT NULL,
+ `customer_id` BIGINT UNSIGNED NOT NULL,
+ `source_review_id` BIGINT UNSIGNED NOT NULL,
+ `source_service_request_id` BIGINT UNSIGNED NOT NULL,
+ `status` VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
+ `percent` TINYINT UNSIGNED NOT NULL DEFAULT 10,
+ `issued_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ `expires_at` DATETIME(3) NOT NULL,
+ `used_at` DATETIME(3) NULL,
+ PRIMARY KEY (`id`),
+ UNIQUE KEY `voucher_code_uq` (`code`),
+ UNIQUE KEY `voucher_review_uq` (`source_review_id`),
+ KEY `voucher_wallet_idx` (`customer_id`,`status`,`expires_at`),
+ CONSTRAINT `voucher_customer_fk` FOREIGN KEY (`customer_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_review_fk` FOREIGN KEY (`source_review_id`) REFERENCES `reviews` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_source_request_fk` FOREIGN KEY (`source_service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_percent_ck` CHECK (`percent`=10),
+ CONSTRAINT `voucher_status_ck` CHECK (`status` IN ('AVAILABLE','RESERVED','USED')),
+ CONSTRAINT `voucher_expiry_ck` CHECK (`expires_at`>`issued_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `voucher_redemptions` (
+ `id` VARCHAR(36) NOT NULL,
+ `voucher_id` VARCHAR(36) NOT NULL,
+ `service_request_id` BIGINT UNSIGNED NOT NULL,
+ `purpose` VARCHAR(20) NOT NULL,
+ `status` VARCHAR(20) NOT NULL DEFAULT 'RESERVED',
+ `active_voucher_key` VARCHAR(36) NULL,
+ `active_payment_key` VARCHAR(100) NULL,
+ `payment_transaction_id` VARCHAR(36) NULL,
+ `gross_amount_vnd` DECIMAL(12,2) NOT NULL,
+ `inspection_base_vnd` DECIMAL(12,2) NOT NULL,
+ `discount_amount_vnd` DECIMAL(12,2) NOT NULL,
+ `net_amount_vnd` DECIMAL(12,2) NOT NULL,
+ `reserved_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ `used_at` DATETIME(3) NULL,
+ `released_at` DATETIME(3) NULL,
+ PRIMARY KEY (`id`),
+ UNIQUE KEY `voucher_active_uq` (`active_voucher_key`),
+ UNIQUE KEY `voucher_payment_uq` (`active_payment_key`),
+ UNIQUE KEY `voucher_paypal_uq` (`payment_transaction_id`),
+ KEY `voucher_request_idx` (`service_request_id`,`purpose`,`status`),
+ CONSTRAINT `voucher_redemption_voucher_fk` FOREIGN KEY (`voucher_id`) REFERENCES `review_vouchers` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_redemption_request_fk` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_redemption_paypal_fk` FOREIGN KEY (`payment_transaction_id`) REFERENCES `payment_transactions` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+ CONSTRAINT `voucher_purpose_ck` CHECK (`purpose` IN ('INSPECTION','REPAIR')),
+ CONSTRAINT `voucher_redemption_status_ck` CHECK (`status` IN ('RESERVED','USED','RELEASED')),
+ CONSTRAINT `voucher_amount_ck` CHECK (`gross_amount_vnd`>0 AND `inspection_base_vnd`>0 AND `inspection_base_vnd`<=`gross_amount_vnd` AND `discount_amount_vnd`>0 AND `discount_amount_vnd`<=`inspection_base_vnd` AND `net_amount_vnd`=`gross_amount_vnd`-`discount_amount_vnd` AND `net_amount_vnd`>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

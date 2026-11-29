@@ -29,7 +29,7 @@ try {
 
   const problem = await prisma.problemType.findFirstOrThrow({ where: { name: "Không làm lạnh", deviceType: { name: "Máy lạnh" } }, include: { requiredSkills: true } });
   const skillId = problem.requiredSkills[0]!.skillId;
-  const requestStart = new Date(Date.now() + 7 * 86_400_000); requestStart.setUTCHours(15, 30, 0, 0);
+  const requestStart = new Date(Date.now() + 7 * 86_400_000); requestStart.setUTCHours(8, 30, 0, 0); // 15:30 Việt Nam
   const requestEnd = new Date(requestStart.getTime() + 60 * 60_000);
   const time = (hour: number) => new Date(`1970-01-01T${String(hour).padStart(2, "0")}:00:00.000Z`);
   const makeProfile = async (userId: bigint, latitude: number, longitude: number, rating: number, reviews: number) => {

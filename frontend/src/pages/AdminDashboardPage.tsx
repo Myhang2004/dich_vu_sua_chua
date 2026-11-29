@@ -1,26 +1,50 @@
-import { CheckCircleOutlined, ClockCircleOutlined, FileSearchOutlined, LogoutOutlined, SafetyCertificateOutlined, TeamOutlined, ToolOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Spin, Tag } from 'antd'
+import {assignmentMeta} from '../features/assignment/assignment.api'
+import {AssignmentAdminPanel} from '../components/AssignmentAdminPanel'
+import {InspectionBankQueue} from '../components/InspectionBankTransfer'
+import {AdminLayout} from '../components/AdminLayout'
+import {HomeApplianceIcon} from '../components/HomeApplianceIcon'
+import {applianceKind,requestHeading} from '../features/service-request/dashboard-presentation'
+import { inspectionDemoMeta } from '../features/quotation/inspection-transfer-demo'
+import { CheckCircleOutlined, ClockCircleOutlined, ExclamationCircleOutlined, RightOutlined, TeamOutlined, ToolOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons'
+import { Alert, App, Spin } from 'antd'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { apiErrorMessage } from '../api/http'
 import { getAdminDashboard, type AdminDashboardData } from '../features/admin/admin.api'
-import { useAuth } from '../features/auth/useAuth'
 import styles from './AdminDashboardPage.module.scss'
 
 const statusLabels:Record<string,{label:string;color:string}>={PENDING:{label:'Chờ xử lý',color:'default'},MATCHING:{label:'Đang ghép KTV',color:'processing'},AWAITING_BOOKING_CONFIRMATION:{label:'Chờ KTV xác nhận',color:'gold'},ASSIGNED:{label:'Đã phân công',color:'cyan'},TRAVELING:{label:'KTV đang di chuyển',color:'blue'},INSPECTING:{label:'Đang kiểm tra',color:'geekblue'},AWAITING_QUOTE_APPROVAL:{label:'Chờ duyệt báo giá',color:'orange'},QUOTE_APPROVED:{label:'Đã duyệt báo giá',color:'lime'},REPAIRING:{label:'Đang sửa chữa',color:'processing'},AWAITING_CUSTOMER_CONFIRMATION:{label:'Chờ xác nhận hoàn thành',color:'purple'},COMPLETED:{label:'Hoàn thành',color:'success'},CANCELLED:{label:'Đã hủy',color:'error'},NO_TECHNICIAN_FOUND:{label:'Chưa tìm thấy KTV',color:'warning'}}
 
+statusLabels.REPAIR_DECLINED={label:'Không sửa · Chờ thu phí kiểm tra',color:'orange'}
+statusLabels.CLOSED={label:'Đã kết thúc · Không sửa chữa',color:'default'}
+
 export function AdminDashboardPage(){
-  const{user,signOut}=useAuth();const navigate=useNavigate();const{message}=App.useApp();const[data,setData]=useState<AdminDashboardData>();const[loading,setLoading]=useState(true)
+  const [supportCount,setSupportCount]=useState(0)
+  const{message}=App.useApp();const[data,setData]=useState<AdminDashboardData>();const[loading,setLoading]=useState(true)
   useEffect(()=>{void getAdminDashboard().then(setData).catch((error)=>message.error(apiErrorMessage(error))).finally(()=>setLoading(false))},[message])
-  const logout=async()=>{await signOut();navigate('/login',{replace:true})};const stats=data?.statistics
-  const cards=[{icon:<UserOutlined/>,label:'Khách hàng',value:stats?.customers??0,note:'Tài khoản khách hàng'},{icon:<ToolOutlined/>,label:'Kỹ thuật viên',value:stats?.technicians??0,note:`${stats?.pendingTechnicians??0} hồ sơ chờ duyệt`,warning:Boolean(stats?.pendingTechnicians)},{icon:<ClockCircleOutlined/>,label:'Yêu cầu đang hoạt động',value:stats?.activeRequests??0,note:'Đang chờ, đã phân công hoặc đang sửa'},{icon:<CheckCircleOutlined/>,label:'Hoàn thành',value:stats?.completedRequests??0,note:'Dịch vụ đã hoàn thành'},{icon:<UnorderedListOutlined/>,label:'Danh mục',value:stats?.deviceTypes??0,note:'Loại thiết bị đang hoạt động'}]
-  const modules=[{icon:<FileSearchOutlined/>,title:'Yêu cầu',text:'Theo dõi toàn bộ tiến trình',path:'/admin/requests'},{icon:<TeamOutlined/>,title:'Người dùng',text:'Khách hàng và tài khoản',path:'/admin/users'},{icon:<ToolOutlined/>,title:'Kỹ thuật viên',text:'Duyệt và quản lý hồ sơ',path:'/admin/technicians'},{icon:<UnorderedListOutlined/>,title:'Dịch vụ',text:'Thiết bị, sự cố và kỹ năng',path:'/admin/catalog'}]
-  return <div className={styles.page}><header><div className={styles.headerInner}><strong className={styles.brand}><span><SafetyCertificateOutlined/></span>FixLink Admin</strong><div className={styles.account}><div><b>{user?.fullName}</b><small>Quản trị viên</small></div><Button icon={<LogoutOutlined/>} onClick={logout}>Đăng xuất</Button></div></div></header><main>
-    <section className={styles.hero}><div><span>KHU VỰC QUẢN TRỊ</span><h1>Xin chào, {user?.fullName}</h1><p>Theo dõi nhanh tình hình hoạt động của hệ thống FixLink.</p></div><SafetyCertificateOutlined/></section>
-    {loading?<div className={styles.loading}><Spin size="large"/></div>:!data?<Alert type="error" showIcon message="Không thể tải dữ liệu Dashboard"/>:<><section className={styles.stats}>{cards.map((item)=><article key={item.label}><i>{item.icon}</i><div><small>{item.label}</small><strong>{item.value}</strong><p className={item.warning?styles.warning:''}>{item.note}</p></div></article>)}</section><section className={styles.content}>
-      <div className={styles.recent}><div className={styles.sectionTitle}><div><h2>Yêu cầu gần đây</h2><p>Cập nhật mới nhất trên toàn hệ thống</p></div></div>{data.recentRequests.length===0?<div className={styles.empty}>Chưa có yêu cầu sửa chữa nào.</div>:<div className={styles.requestList}>{data.recentRequests.map((request)=>{const status=statusLabels[request.status]??{label:request.status,color:'default'};return <article key={request.id}><div><small>{request.code}</small><h3>{request.title}</h3><p>{request.customerName}{request.technicianName?` · KTV: ${request.technicianName}`:' · Chưa phân công KTV'}</p></div><div className={styles.requestMeta}><Tag color={status.color}>{status.label}</Tag><time>{new Date(request.createdAt).toLocaleDateString('vi-VN')}</time></div></article>})}</div>}</div>
-      <div className={styles.management}><div className={styles.sectionTitle}><div><h2>Quản lý hệ thống</h2><p>Các phân hệ dành cho quản trị viên</p></div></div>{modules.map((item)=><div className={styles.module} key={item.title} onClick={()=>item.path&&navigate(item.path)} role={item.path?'button':undefined} tabIndex={item.path?0:undefined} onKeyDown={(event)=>{if(item.path&&(event.key==='Enter'||event.key===' '))navigate(item.path)}}><i>{item.icon}</i><div><b>{item.title}</b><small>{item.text}</small></div><span>{item.path?'Mở quản lý':'Sắp hoàn thiện'}</span></div>)}</div>
-    </section></>}
-    <aside><SafetyCertificateOutlined/><div><b>Phiên quản trị được bảo vệ</b><p>API kiểm tra vai trò ADMIN ở phía máy chủ; giao diện cũng chặn các vai trò không phù hợp.</p></div></aside>
-  </main></div>
+  const stats=data?.statistics
+  const cards=[
+    {icon:<TeamOutlined/>,label:'Khách hàng',value:stats?.customers??0,tone:'blue'},
+    {icon:<ToolOutlined/>,label:'Kỹ thuật viên',value:stats?.technicians??0,tone:'green'},
+    {icon:<ClockCircleOutlined/>,label:'Đang hoạt động',value:stats?.activeRequests??0,tone:'amber'},
+    {icon:<CheckCircleOutlined/>,label:'Hoàn thành',value:stats?.completedRequests??0,tone:'green'},
+    {icon:<UnorderedListOutlined/>,label:'Loại thiết bị',value:stats?.deviceTypes??0,tone:'blue'},
+    {icon:<ExclamationCircleOutlined/>,label:'Cần hỗ trợ phân công',value:supportCount,tone:'amber'}
+  ]
+  return <AdminLayout active="overview">
+        <div className={styles.intro}><h1>Tổng quan hệ thống</h1><p>Giám sát hoạt động dịch vụ FixLink</p></div>
+        {loading?<div className={styles.loading}><Spin size="large"/></div>:!data?<Alert type="error" showIcon message="Không thể tải dữ liệu Dashboard"/>:<>
+          <section className={styles.stats} aria-label="Thống kê hệ thống">{cards.map(item=><article key={item.label}><span className={styles[item.tone]}>{item.icon}</span><div><strong>{item.value}</strong><p>{item.label}</p></div></article>)}</section>
+          <AssignmentAdminPanel compact onCountChange={setSupportCount} extraCount={stats?.pendingTechnicians??0} extraAttention={Boolean(stats?.pendingTechnicians)&&<div className={styles.approvalRow}><span><UserOutlined/></span><div><strong>Hồ sơ KTV chờ duyệt</strong><p>{stats?.pendingTechnicians} hồ sơ cần kiểm tra</p></div><Link to="/admin/technicians">Xử lý <RightOutlined/></Link></div>}/>
+          <div className={styles.bankQueue}><InspectionBankQueue/></div>
+          <section className={styles.recent} aria-labelledby="admin-recent-title">
+            <div className={styles.sectionTitle}><h2 id="admin-recent-title">Yêu cầu gần đây</h2><Link to="/admin/requests">Xem tất cả <RightOutlined/></Link></div>
+            {data.recentRequests.length===0?<div className={styles.empty}>Chưa có yêu cầu sửa chữa nào.</div>:<ul className={styles.requestList}>{data.recentRequests.map(request=>{const status=inspectionDemoMeta(request)??assignmentMeta(request)??statusLabels[request.status]??{label:request.status,color:'default'};return <li key={request.id}><Link className={styles.requestRow} to={'/admin/requests/'+request.id}>
+              <span className={styles.deviceIcon}><HomeApplianceIcon kind={applianceKind(requestHeading(request.title).device)} size={21}/></span>
+              <div className={styles.requestInfo}><strong>{request.title}</strong><time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleDateString('vi-VN')}</time></div>
+              <span className={styles.requestStatus} data-color={status.color}>{status.label}</span><RightOutlined className={styles.requestArrow}/>
+            </Link></li>})}</ul>}
+          </section>
+        </>}
+  </AdminLayout>
 }

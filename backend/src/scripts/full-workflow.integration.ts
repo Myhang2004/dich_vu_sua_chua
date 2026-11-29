@@ -1,3 +1,5 @@
+process.env.TECHNICIAN_TRAVEL_EARLY_MINUTES = "1440";
+process.env.DISABLE_EMAIL = "true";
 const { app } = await import("../app.js");
 const { prisma } = await import("../config/database.js");
 const { env } = await import("../config/env.js");
@@ -31,13 +33,15 @@ try {
 
   const problem = await prisma.problemType.findFirstOrThrow({ where: { name: "Không làm lạnh", deviceType: { name: "Máy lạnh" } }, include: { requiredSkills: true } });
   const skillId = problem.requiredSkills[0]!.skillId;
-  const start = new Date(Date.now() + 7 * 86_400_000); start.setUTCHours(9, 0, 0, 0); const end = new Date(start.getTime() + 2 * 3_600_000);
+  const localNow=new Date(Date.now()+7*3600000);
+  const start=localNow.getUTCHours()>=21?new Date(Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),localNow.getUTCDate()+1,1)):new Date(Date.now()+30*60000);
+  const end = new Date(start.getTime() + 2 * 3_600_000);
   const time = (hour: number) => new Date(`1970-01-01T${String(hour).padStart(2, "0")}:00:00.000Z`);
   const createProfile = async (userId: bigint, lat: number) => {
     const profile = await prisma.technicianProfile.create({ data: { userId, approvalStatus: "APPROVED", workingStatus: "AVAILABLE", baseLatitude: lat, baseLongitude: 108.21, serviceRadiusKm: 20, averageRating: 4.5, reviewCount: 0, completedJobCount: 0, experienceYears: 3 } });
     profileIds.push(profile.id);
     await prisma.technicianSkill.create({ data: { technicianId: profile.id, skillId, proficiencyLevel: "EXPERT", experienceYears: 3, isVerified: true } });
-    await prisma.technicianSchedule.create({ data: { technicianId: profile.id, dayOfWeek: start.getUTCDay(), startTime: time(0), endTime: time(23) } });
+    await prisma.technicianSchedule.createMany({ data: Array.from({length:7},(_,dayOfWeek)=>({technicianId:profile.id,dayOfWeek,startTime:time(0),endTime:new Date('1970-01-01T23:59:00Z')})) });
     return profile;
   };
   await createProfile(technician.id, 16.055); await createProfile(otherTechnician.id, 16.10);
@@ -48,7 +52,8 @@ try {
 
   const matchingResponse = await fetch(`${base}/service-requests/${requestId}/matches`, { method: "POST", headers: auth(customerToken) });
   const matching = await json(matchingResponse); check("Matching trả kỹ thuật viên phù hợp", matchingResponse.status === 201 && matching.data.matches.length >= 1, `HTTP ${matchingResponse.status}; matches=${matching.data?.matches?.length}`);
-  const selectedMatch = matching.data.matches.find((item: any) => item.technician.user.id === technician.id.toString()) ?? matching.data.matches[0];
+  const selectedMatch = matching.data.matches.find((item: any) => item.technician.user.id === technician.id.toString()) ?? matching.data.matches.find((item:any)=>item.technician.user.id===otherTechnician.id.toString());
+  if(!selectedMatch)throw new Error('No eligible fixture technician; never use a real technician in integration tests');
 
   const bookingResponse = await fetch(`${base}/service-requests/${requestId}/bookings`, { method: "POST", headers: auth(customerToken), body: JSON.stringify({ technicianMatchId: selectedMatch.id }) });
   const booking = await json(bookingResponse); check("Khách gửi đề nghị đặt lịch", bookingResponse.status === 201 && booking.data.status === "PENDING", `HTTP ${bookingResponse.status}`);
@@ -67,9 +72,9 @@ try {
     check(label, response.status === 200 && (await json(response)).data.status === status, `HTTP ${response.status}`);
   }
 
-  const quoteResponse = await fetch(`${base}/service-requests/${requestId}/quotations`, { method: "POST", headers: auth(selectedTechnicianToken), body: JSON.stringify({ diagnosis: "Tụ điện máy lạnh bị hỏng và không còn đủ điện dung", recommendedSolution: "Thay tụ điện đúng thông số và kiểm tra lại hoạt động", laborCost: 150000, additionalCost: 0, items: [{ itemType: "PART", name: "Tụ điện máy lạnh", quantity: 1, unit: "cái", unitPrice: 180000 }] }) });
+  const quoteResponse = await fetch(`${base}/service-requests/${requestId}/quotations`, { method: "POST", headers: auth(selectedTechnicianToken), body: JSON.stringify({ diagnosis: "Tụ điện máy lạnh bị hỏng và không còn đủ điện dung", recommendedSolution: "Thay tụ điện đúng thông số và kiểm tra lại hoạt động", laborCost: 0, additionalCost: 0, items: [{ itemType: "PART", name: "Tụ điện máy lạnh", quantity: 1, unit: "cái", unitPrice: 180000 }] }) });
   const quotation = await json(quoteResponse); check("KTV gửi báo giá", quoteResponse.status === 201 && quotation.data.status === "PENDING", `HTTP ${quoteResponse.status}`);
-  check("Backend tính đúng tổng 330.000đ", Number(quotation.data.totalAmount) === 330000, `total=${quotation.data.totalAmount}`);
+  check("Backend tính tổng gồm phí kiểm tra đã chốt", Number(quotation.data.totalAmount) === 180000 + Number((await prisma.serviceRequest.findUniqueOrThrow({where:{id:BigInt(requestId)}})).inspectionFee), `total=${quotation.data.totalAmount}`);
   const quoteId = quotation.data.id;
   const otherRead = await fetch(`${base}/service-requests/${requestId}/quotations/latest`, { headers: { authorization: `Bearer ${otherCustomerToken}` } });
   check("Khách khác không đọc được báo giá", otherRead.status === 404, `HTTP ${otherRead.status}`);
@@ -84,6 +89,8 @@ try {
   check("Khách khác không thể xác nhận hoàn thành", wrongConfirm.status === 404, `HTTP ${wrongConfirm.status}`);
   const confirm = await fetch(`${base}/service-requests/${requestId}/completion/confirm`, { method: "PATCH", headers: auth(customerToken), body: JSON.stringify({ customerFeedback: "Thiết bị hoạt động tốt" }) });
   check("Khách xác nhận hoàn thành", confirm.status === 200 && Boolean((await json(confirm)).data.customerConfirmedAt), `HTTP ${confirm.status}`);
+  const collected=await fetch(`${base}/service-requests/${requestId}/completion/payment`,{method:'POST',headers:auth(selectedTechnicianToken),body:JSON.stringify({action:'CASH',confirmed:true,note:'Received full amount in integration fixture'})});
+  check('KTV xác nhận thanh toán trước đánh giá',collected.status===200,`HTTP ${collected.status}`);
 
   const reviewResponse = await fetch(`${base}/service-requests/${requestId}/reviews`, { method: "POST", headers: auth(customerToken), body: JSON.stringify({ rating: 5, punctualityRating: 5, qualityRating: 5, attitudeRating: 5, comment: "Kỹ thuật viên làm việc chuyên nghiệp" }) });
   check("Khách đánh giá kỹ thuật viên", reviewResponse.status === 201 && (await json(reviewResponse)).data.rating === 5, `HTTP ${reviewResponse.status}`);

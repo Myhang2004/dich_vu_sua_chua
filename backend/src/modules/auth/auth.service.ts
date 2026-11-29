@@ -13,7 +13,7 @@ import {
   hashToken,
   verifyRefreshToken,
 } from "../../shared/security/token.js";
-import type { LoginInput, RegisterCustomerInput } from "./auth.schema.js";
+import type { LoginInput, RegisterCustomerInput, RegisterTechnicianInput } from "./auth.schema.js";
 
 interface RequestContext {
   ipAddress: string | null;
@@ -30,21 +30,31 @@ function genericLoginError(): AppError {
   return new AppError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không chính xác");
 }
 
-async function runSerializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+async function runSerializable<T>(
+  operation: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
   const maximumAttempts = 3;
+
   for (let attempt = 1; attempt <= maximumAttempts; attempt += 1) {
     try {
       return await prisma.$transaction(operation, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 10_000,
+        timeout: 15_000,
       });
     } catch (error) {
-      const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-      if (!retryable || attempt === maximumAttempts) throw error;
+      const retryable =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        ["P2028", "P2034"].includes(error.code);
+
+      if (!retryable || attempt === maximumAttempts) {
+        throw error;
+      }
     }
   }
+
   throw new Error("Unreachable transaction state");
 }
-
 async function createSession(
   tx: Prisma.TransactionClient,
   user: { id: bigint; fullName: string; email: string; phone: string | null; role: "CUSTOMER" | "TECHNICIAN" | "ADMIN"; tokenVersion: number },
@@ -109,6 +119,31 @@ export async function registerCustomer(
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw new AppError(409, "ACCOUNT_ALREADY_EXISTS", "Không thể tạo tài khoản với thông tin đã cung cấp");
     }
+    throw error;
+  }
+}
+
+export async function registerTechnician(input: RegisterTechnicianInput, context: RequestContext): Promise<SessionResult> {
+  const passwordHash = await hashPassword(input.password);
+  const startTime = new Date(`1970-01-01T${input.workStartTime}:00.000Z`);
+  const endTime = new Date(`1970-01-01T${input.workEndTime}:00.000Z`);
+  try {
+    return await runSerializable(async (tx) => {
+      const skills = await tx.skill.findMany({ where: { id: { in: input.skillIds.map(BigInt) }, isActive: true }, select: { id: true } });
+      if (skills.length !== input.skillIds.length) throw new AppError(422, "INVALID_SKILL", "Có kỹ năng không tồn tại hoặc đã ngừng hoạt động");
+      const user = await tx.user.create({
+        data: { fullName: input.fullName, email: input.email, phone: input.phone, passwordHash, role: "TECHNICIAN", passwordChangedAt: new Date() },
+        select: { id: true, fullName: true, email: true, phone: true, role: true, tokenVersion: true },
+      });
+      const profile = await tx.technicianProfile.create({ data: { userId: user.id, bio: input.bio, experienceYears: input.experienceYears, serviceRadiusKm: input.serviceRadiusKm, baseLatitude: input.baseLatitude, baseLongitude: input.baseLongitude, baseAddressLine: input.baseAddressLine, baseWard: input.baseWard, baseDistrict: input.baseDistrict, baseCity: input.baseCity, approvalStatus: "PENDING", workingStatus: "OFFLINE" } });
+      await tx.technicianSkill.createMany({ data: skills.map(skill => ({ technicianId: profile.id, skillId: skill.id, proficiencyLevel: "INTERMEDIATE", experienceYears: input.experienceYears, isVerified: false })) });
+      await tx.technicianSchedule.createMany({ data: input.workingDays.map(dayOfWeek => ({ technicianId: profile.id, dayOfWeek, startTime, endTime })) });
+      await tx.securityAuditLog.create({ data: { userId: user.id, eventType: "REGISTER", success: true, ipAddress: context.ipAddress, userAgentHash: hashUserAgent(context.userAgent), metadata: { accountType: "TECHNICIAN" } } });
+      return createSession(tx, user, context);
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new AppError(409, "ACCOUNT_ALREADY_EXISTS", "Không thể tạo tài khoản với thông tin đã cung cấp");
     throw error;
   }
 }

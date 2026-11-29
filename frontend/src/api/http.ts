@@ -25,7 +25,15 @@ http.interceptors.response.use(undefined, async (error: AxiosError<ApiFailure>) 
   }
 })
 export function apiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError<ApiFailure>(error)) return error.response?.data?.error?.message ?? (error.code === 'ECONNABORTED' ? 'Máy chủ phản hồi quá chậm' : 'Không thể kết nối máy chủ')
+  if (axios.isAxiosError<ApiFailure>(error)) {
+    const apiError = error.response?.data?.error
+    if(error.response?.status===429){const seconds=Number(error.response.headers['retry-after']);if(Number.isFinite(seconds)&&seconds>0)return `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${seconds>=60?`${Math.ceil(seconds/60)} phút`:`${Math.ceil(seconds)} giây`}.`}
+    if (apiError?.code === 'VALIDATION_ERROR' && Array.isArray(apiError.details)) {
+      const first = apiError.details[0] as { message?: unknown } | undefined
+      if (typeof first?.message === 'string') return first.message
+    }
+    return apiError?.message ?? (error.code === 'ECONNABORTED' ? 'Máy chủ phản hồi quá chậm' : 'Không thể kết nối máy chủ')
+  }
   if (error instanceof Error) return error.message
   return 'Đã xảy ra lỗi không xác định'
 }

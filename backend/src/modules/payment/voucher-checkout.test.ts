@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Prisma} from '../../generated/prisma/client.js';
+import {voucherPrice,bindVoucherPayment,consumeVoucher} from './voucher-checkout.service.js';
+type Store=Parameters<typeof voucherPrice>[0];
+const request={id:1n,inspectionFee:new Prisma.Decimal(80000)};
+const row={id:'reservation',voucher_id:'voucher',status:'RESERVED',payment_transaction_id:null,gross_amount_vnd:'80000',inspection_base_vnd:'80000',discount_amount_vnd:'8000',net_amount_vnd:'72000'};
+test('Disabled voucher price returns original total without table query',async()=>{const p=await voucherPrice({} as Store,request,'INSPECTION',new Prisma.Decimal(80000),false);assert.equal(p.net.toFixed(0),'80000');});
+test('Disabled bind and consume never query new tables',async()=>{await bindVoucherPayment({} as Store,1n,'INSPECTION','payment',false);await consumeVoucher({} as Store,1n,'INSPECTION',false);});
+test('No selected voucher preserves legacy price',async()=>{const p=await voucherPrice({$queryRaw:async()=>[]} as unknown as Store,request,'INSPECTION',new Prisma.Decimal(80000),true);assert.equal(p.discount.toFixed(0),'0');assert.equal(p.net.toFixed(0),'80000');});
+test('Inspection reservation validates and returns saved net amount',async()=>{const p=await voucherPrice({$queryRaw:async()=>[row]} as unknown as Store,request,'INSPECTION',new Prisma.Decimal(80000),true);assert.equal(p.net.toFixed(0),'72000');});
+test('Changed request gross is rejected',async()=>assert.rejects(voucherPrice({$queryRaw:async()=>[row]} as unknown as Store,request,'INSPECTION',new Prisma.Decimal(90000),true)));
+test('Corrupt net/discount snapshot is rejected',async()=>assert.rejects(voucherPrice({$queryRaw:async()=>[{...row,net_amount_vnd:'80000'}]} as unknown as Store,request,'INSPECTION',new Prisma.Decimal(80000),true)));
+test('Reservation bound to PayPal cannot be consumed as cash',async()=>{const tx={$queryRaw:async()=>[{...row,payment_transaction_id:'paypal'}]} as unknown as Store;await assert.rejects(consumeVoucher(tx,1n,'INSPECTION',true));});
+test('A used reservation returns idempotently without writes',async()=>{let writes=0;const tx={$queryRaw:async()=>[{...row,status:'USED'}],$executeRaw:async()=>{writes++;return 1}} as unknown as Store;await consumeVoucher(tx,1n,'INSPECTION',true);assert.equal(writes,0);});
+test('Cash reservation is consumed only with consistent voucher state',async()=>{let writes=0;const tx={$queryRaw:async()=>[row],$executeRaw:async()=>{writes++;return 1}} as unknown as Store;await consumeVoucher(tx,1n,'INSPECTION',true);assert.equal(writes,2);});
+test('State conflict propagates so caller can roll payment back',async()=>{const tx={$queryRaw:async()=>[row],$executeRaw:async()=>0} as unknown as Store;await assert.rejects(consumeVoucher(tx,1n,'INSPECTION',true));});

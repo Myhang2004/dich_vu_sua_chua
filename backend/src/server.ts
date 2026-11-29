@@ -1,11 +1,32 @@
 import { app } from "./app.js";
 import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
+import {startAssignmentWorker,stopAssignmentWorker} from './modules/assignment/assignment.worker.js';
+import {assertPaymentDatabaseReady} from './modules/payment/payment-readiness.js';
+import {paypalWebhookEnabled} from './modules/payment/paypal-webhook-policy.js';
+import {sandboxPaymentTarget} from './modules/payment/sandbox-payment-policy.js';
+
+// No automatic migration. Feature OFF does not touch the new payment tables.
+try{await assertPaymentDatabaseReady(prisma,env);}catch(error){
+  console.error('Chưa thể khởi động với cấu hình thanh toán đã bật',{code:typeof error==='object'&&error!==null&&'code' in error?String(error.code):'PAYMENT_STARTUP_CHECK_FAILED'});
+  await prisma.$disconnect();process.exit(1);
+}
 
 const server = app.listen(env.PORT, env.APP_HOST, () => {
+  startAssignmentWorker();
   console.log("Home Repair API đã khởi động", {
     port: env.PORT,
     environment: env.NODE_ENV,
+  });
+  console.log('PayPal webhook configuration', {
+    enabled: paypalWebhookEnabled(env),
+    target: sandboxPaymentTarget(env.DATABASE_URL, env.NODE_ENV, env.PAYMENT_MAIN_SANDBOX_ENABLED),
+    foundation: env.PAYMENT_FOUNDATION_ENABLED,
+    paypal: env.PAYPAL_SANDBOX_ENABLED,
+    mainPayment: env.PAYMENT_MAIN_SANDBOX_ENABLED,
+    webhook: env.PAYPAL_WEBHOOK_ENABLED,
+    mainWebhook: env.PAYPAL_WEBHOOK_MAIN_SANDBOX_ENABLED,
+    webhookIdConfigured: Boolean(env.PAYPAL_SANDBOX_WEBHOOK_ID),
   });
 });
 
@@ -26,6 +47,7 @@ function shutdown(signal: string): void {
 
   server.close(async (serverError) => {
     try {
+      await stopAssignmentWorker();
       await prisma.$disconnect();
 
       if (serverError) {

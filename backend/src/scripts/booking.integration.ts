@@ -1,3 +1,4 @@
+process.env.DISABLE_EMAIL='true';
 const { app } = await import("../app.js");
 const { prisma } = await import("../config/database.js");
 const { env } = await import("../config/env.js");
@@ -25,6 +26,10 @@ try {
   const problem = await prisma.problemType.findFirstOrThrow({ where: { name: "Không làm lạnh", deviceType: { name: "Máy lạnh" } } });
   const config = await prisma.matchingConfig.findFirstOrThrow({ where: { isActive: true } });
   const start = new Date(Date.now() + 7 * 86_400_000); const end = new Date(start.getTime() + 3_600_000);
+  const requiredSkills = await prisma.problemRequiredSkill.findMany({ where: { problemTypeId: problem.id, isRequired: true }, select: { skillId: true } });
+  await prisma.technicianSkill.createMany({ data: [profileA, profileB].flatMap(profile => requiredSkills.map(item => ({ technicianId: profile.id, skillId: item.skillId, proficiencyLevel: "INTERMEDIATE" as const, experienceYears: 2, isVerified: true }))) });
+  const scheduleTime = (hour: number) => new Date(`1970-01-01T${String(hour).padStart(2, "0")}:00:00.000Z`);
+  await prisma.technicianSchedule.createMany({ data: [profileA, profileB].flatMap(profile => Array.from({ length: 7 }, (_, dayOfWeek) => ({ technicianId: profile.id, dayOfWeek, startTime: scheduleTime(0), endTime: scheduleTime(23) }))) });
   const createReadyRequest = async (label: string, scheduledStart = start, scheduledEnd = end) => {
     const request = await prisma.serviceRequest.create({ data: { code: `BOOK-${label}-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, customerId: customerA.id, deviceTypeId: problem.deviceTypeId, problemTypeId: problem.id, title: "Yêu cầu test booking", description: "Nội dung yêu cầu test booking hợp lệ", status: "AWAITING_BOOKING_CONFIRMATION", preferredStartAt: scheduledStart, preferredEndAt: scheduledEnd, estimatedDurationMinutes: 60, contactName: "Customer A", contactPhone: "0912345678", addressLine: "Địa chỉ test", city: "TP Hồ Chí Minh", latitude: 10.77, longitude: 106.70 } }); requestIds.push(request.id);
     const run = await prisma.matchingRun.create({ data: { serviceRequestId: request.id, matchingConfigId: config.id, status: "COMPLETED", completedAt: new Date(), candidateCount: 2 } }); runIds.push(run.id);
@@ -58,18 +63,33 @@ try {
 
   const conflictRequest = await createReadyRequest("CONFLICT");
   const conflictCreate = await fetch(`${base}/service-requests/${conflictRequest.request.id}/bookings`, { method: "POST", headers: auth(customerAToken), body: JSON.stringify({ technicianMatchId: conflictRequest.matchA.id.toString() }) });
-  const conflictBooking = await json(conflictCreate);
-  const conflictAccept = await fetch(`${base}/bookings/${conflictBooking.data.id}/respond`, { method: "PATCH", headers: auth(techAToken), body: JSON.stringify({ decision: "ACCEPTED" }) });
-  check("Chặn KTV nhận hai việc trùng giờ", conflictAccept.status === 409, `HTTP ${conflictAccept.status}`);
-  const reject = await fetch(`${base}/bookings/${conflictBooking.data.id}/respond`, { method: "PATCH", headers: auth(techAToken), body: JSON.stringify({ decision: "REJECTED", rejectionReason: "Đã có công việc cùng giờ" }) });
+  check("Kiểm tra lại và chặn chọn KTV vừa có lịch trùng", conflictCreate.status === 409, `HTTP ${conflictCreate.status}`);
+  const alternativeCreate = await fetch(`${base}/service-requests/${conflictRequest.request.id}/bookings`, { method: "POST", headers: auth(customerAToken), body: JSON.stringify({ technicianMatchId: conflictRequest.matchB.id.toString() }) });
+  const conflictBooking = await json(alternativeCreate);
+  const reject = await fetch(`${base}/bookings/${conflictBooking.data.id}/respond`, { method: "PATCH", headers: auth(techBToken), body: JSON.stringify({ decision: "REJECTED", rejectionReason: "Không thể nhận công việc" }) });
   check("KTV từ chối booking có lý do", reject.status === 200 && (await json(reject)).data.status === "REJECTED", `HTTP ${reject.status}`);
+  const afterReject = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: conflictRequest.request.id } });
+  check("KTV từ chối mở công việc cho KTV khác tự nhận", afterReject.assignmentStatus==='OPEN_FOR_CLAIM' && afterReject.assignedTechnicianUserId === null, `status=${afterReject.assignmentStatus}`);
+  const reuseOldMatch = await fetch(`${base}/service-requests/${conflictRequest.request.id}/bookings`, { method: "POST", headers: auth(customerAToken), body: JSON.stringify({ technicianMatchId: conflictRequest.matchB.id.toString() }) });
+  check("Không cho đặt từ kết quả Matching cũ sau khi KTV từ chối", reuseOldMatch.status === 409, `HTTP ${reuseOldMatch.status}`);
+
+  const expiryRequest = await createReadyRequest("EXPIRY", new Date(start.getTime() + 2 * 86_400_000), new Date(end.getTime() + 2 * 86_400_000));
+  const expiredBooking = await prisma.booking.create({ data: { serviceRequestId: expiryRequest.request.id, technicianId: profileB.id, technicianMatchId: expiryRequest.matchB.id, activeRequestKey: expiryRequest.request.id.toString(), scheduledStartAt: expiryRequest.request.preferredStartAt, scheduledEndAt: expiryRequest.request.preferredEndAt, responseDeadlineAt: new Date(Date.now() - 60_000) } });
+  await prisma.serviceRequest.update({where:{id:expiryRequest.request.id},data:{assignmentStatus:'WAITING_PREFERRED',autoAssignAt:new Date(expiryRequest.request.preferredStartAt.getTime()-12*3600000)}});
+  const readExpired = await fetch(`${base}/bookings/${expiredBooking.id}`, { headers: { authorization: `Bearer ${customerAToken}` } });
+  const readExpiredJson = await json(readExpired);
+  check("Mở booking quá hạn tự chuyển EXPIRED", readExpired.status === 200 && readExpiredJson.data.status === "EXPIRED", `HTTP ${readExpired.status}; status=${readExpiredJson.data?.status}`);
+  const afterExpiry = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: expiryRequest.request.id } });
+  check("Booking hết hạn mở công việc cho KTV khác tự nhận", afterExpiry.assignmentStatus==='OPEN_FOR_CLAIM', `status=${afterExpiry.assignmentStatus}`);
 
   const cancelOther = await fetch(`${base}/bookings/${booking.data.id}/cancel`, { method: "PATCH", headers: auth(customerBToken), body: JSON.stringify({ reason: "Không phải booking của tôi" }) });
   check("Customer B không hủy được booking A", cancelOther.status === 404, `HTTP ${cancelOther.status}`);
   const cancel = await fetch(`${base}/bookings/${booking.data.id}/cancel`, { method: "PATCH", headers: auth(customerAToken), body: JSON.stringify({ reason: "Khách hàng thay đổi kế hoạch" }) });
-  check("Customer A hủy booking đã nhận", cancel.status === 200 && (await json(cancel)).data.status === "CANCELLED", `HTTP ${cancel.status}`);
+  check("Booking đã nhận không bị hủy qua đường tắt", cancel.status === 409, `HTTP ${cancel.status}`);
+  const cancelRequest=await fetch(`${base}/service-requests/${first.request.id}/cancel`,{method:'PATCH',headers:auth(customerAToken),body:JSON.stringify({reason:'Khách hàng thay đổi kế hoạch'})});
+  check('Khách hủy toàn bộ yêu cầu và booking liên quan',cancelRequest.status===200,`HTTP ${cancelRequest.status}`);
   const afterCancel = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: first.request.id } });
-  check("Hủy booking trả request về bước chọn KTV", afterCancel.status === "AWAITING_BOOKING_CONFIRMATION" && afterCancel.assignedTechnicianUserId === null, `status=${afterCancel.status}`);
+  check("Hủy yêu cầu vô hiệu hóa phân công và tăng phiên bản", afterCancel.status === "CANCELLED" && afterCancel.assignmentStatus==='CANCELLED' && afterCancel.scheduleVersion===2 && afterCancel.assignedTechnicianUserId === null, `status=${afterCancel.status}`);
 
   const raceRequest = await createReadyRequest("RACE", new Date(start.getTime() + 86_400_000), new Date(end.getTime() + 86_400_000));
   const raceCreates = await Promise.all([
@@ -85,6 +105,8 @@ try {
   await prisma.matchingRun.deleteMany({ where: { id: { in: runIds } } });
   await prisma.serviceRequestStatusHistory.deleteMany({ where: { serviceRequestId: { in: requestIds } } });
   await prisma.serviceRequest.deleteMany({ where: { id: { in: requestIds } } });
+  await prisma.technicianSchedule.deleteMany({ where: { technicianId: { in: profileIds } } });
+  await prisma.technicianSkill.deleteMany({ where: { technicianId: { in: profileIds } } });
   await prisma.technicianProfile.deleteMany({ where: { id: { in: profileIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   await prisma.$disconnect(); server.close();

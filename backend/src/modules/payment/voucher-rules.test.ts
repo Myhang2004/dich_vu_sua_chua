@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Prisma} from '../../generated/prisma/client.js';
+import {voucherDiscount,assertVoucherUsable,voucherExpiry} from './voucher-rules.js';
+const d=(x:number)=>new Prisma.Decimal(x);
+test('Inspection fee 80000 becomes 72000 VND',()=>{const r=voucherDiscount(d(80000),d(80000));assert.equal(r.discountAmountVnd.toFixed(0),'8000');assert.equal(r.netAmountVnd.toFixed(0),'72000');});
+test('Repair discount applies only to inspection portion',()=>assert.equal(voucherDiscount(d(320000),d(70000)).netAmountVnd.toFixed(0),'313000'));
+test('Discount rounds to whole VND',()=>assert.equal(voucherDiscount(d(80005),d(80005)).discountAmountVnd.toFixed(0),'8001'));
+for(const [gross,base] of [[0,0],[100,101],[-10,1],[100,0],[100.5,10]])test(`Reject invalid amounts ${gross}/${base}`,()=>assert.throws(()=>voucherDiscount(d(gross!),d(base!))));
+const issuedAt=new Date('2026-11-16T00:00:00Z'),expiresAt=voucherExpiry(issuedAt),now=new Date('2026-11-17T00:00:00Z');
+const v={customerId:1n,sourceServiceRequestId:1n,issuedAt,expiresAt,status:'AVAILABLE'},r={id:2n,customerId:1n,createdAt:now};
+test('Eligible next request accepted',()=>assertVoucherUsable(v,r,now));
+test('Exactly 30 days validity',()=>assert.equal(expiresAt.getTime()-issuedAt.getTime(),30*86400000));
+test('Another customer rejected',()=>assert.throws(()=>assertVoucherUsable(v,{...r,customerId:2n},now)));
+test('Source request rejected',()=>assert.throws(()=>assertVoucherUsable(v,{...r,id:1n},now)));
+test('Previously created request rejected',()=>assert.throws(()=>assertVoucherUsable(v,{...r,createdAt:issuedAt},now)));
+test('Expired voucher rejected at boundary',()=>assert.throws(()=>assertVoucherUsable(v,r,expiresAt)));
+for(const status of ['RESERVED','USED'])test(`${status} voucher rejected`,()=>assert.throws(()=>assertVoucherUsable({...v,status},r,now)));

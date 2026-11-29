@@ -23,7 +23,12 @@
     "seed:matching": "tsx src/scripts/seed-matching-config.ts",
     "seed:demo-technicians": "tsx src/scripts/seed-demo-technicians.ts",
     "test:bookings": "tsx src/scripts/booking.integration.ts",
-    "test:workflow": "tsx src/scripts/full-workflow.integration.ts"
+    "test:workflow": "tsx src/scripts/full-workflow.integration.ts",
+    "test:inspection-payment": "tsx src/scripts/inspection-payment.integration.ts",
+    "test:inspection-bank": "tsx src/scripts/inspection-bank.integration.ts",
+    "test:repair-payment": "tsx src/scripts/repair-payment.integration.ts",
+    "test:assignment": "tsx src/scripts/assignment.integration.ts",
+    "test:payment-foundation": "tsx --test src/modules/payment/payment-foundation.test.ts"
   },
   "keywords": [],
   "author": "",
@@ -35,7 +40,9 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.4.1",
+    "@types/nodemailer": "^8.0.2",
     "prisma": "^7.10.0",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2"
@@ -51,6 +58,8 @@
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
+    "multer": "^2.4.0",
+    "nodemailer": "^10.0.16",
     "zod": "^4.5.4"
   },
   "overrides": {

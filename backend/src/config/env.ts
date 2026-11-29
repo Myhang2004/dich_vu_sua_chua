@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { z } from "zod";
+import {assertSandboxPolicy} from '../modules/payment/sandbox-payment-policy.js';
 
 const booleanFromString = z
   .enum(["true", "false"])
@@ -55,10 +56,50 @@ const envSchema = z
 
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(200),
+    READ_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(1200),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
     BOOKING_RESPONSE_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+    TECHNICIAN_TRAVEL_EARLY_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+    GEOCODER_URL: z.string().url().default('https://photon.komoot.io'),
+    WEB_APP_URL: z.string().url().default("http://localhost:5173"),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().max(65535).optional(),
+    SMTP_SECURE: booleanFromString.optional(),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(1).optional(),
+    DISABLE_EMAIL: booleanFromString.default(false),
+    // Sandbox only. Live payments require a separate integration and configuration.
+    PAYPAL_MODE: z.literal('sandbox').default('sandbox'),
+    // Enable only AFTER the additive payment migration has been reviewed/applied.
+    PAYMENT_FOUNDATION_ENABLED: booleanFromString.default(false),
+    // Explicit opt-in for the local MAIN DB, only after reviewed migrations.
+    PAYMENT_MAIN_SANDBOX_ENABLED: booleanFromString.default(false),
+    PAYPAL_CLIENT_ID: z.string().trim().default(''),
+    PAYPAL_CLIENT_SECRET: z.string().trim().default(''),
+    PAYPAL_SANDBOX_ENABLED: booleanFromString.default(false),
+    VOUCHER_REWARDS_ENABLED: booleanFromString.default(false),
+    PAYPAL_SANDBOX_MERCHANT_ID: z.string().trim().default(''),
+    PAYPAL_WEBHOOK_ENABLED: booleanFromString.default(false),
+    PAYPAL_WEBHOOK_MAIN_SANDBOX_ENABLED: booleanFromString.default(false),
+    PAYPAL_SANDBOX_WEBHOOK_ID: z.string().trim().default(''),
+    INCIDENT_AI_ENABLED: booleanFromString.default(false),
+    INCIDENT_AI_PERSISTENCE_ENABLED: booleanFromString.default(false),
+    INCIDENT_AI_MAIN_ENABLED: booleanFromString.default(false),
+    INCIDENT_AI_MAIN_DATADIR: z.string().trim().max(1024).default(''),
+    GEMINI_FREE_TIER_CONFIRMED: booleanFromString.default(false),
+    GEMINI_API_KEY: z.string().trim().max(1024).default(''),
+    INCIDENT_AI_USER_DAILY_LIMIT: z.coerce.number().int().min(1).max(100).default(10),
+    INCIDENT_AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(100),
+    // Receiver details are server configuration; each issued transfer keeps a snapshot.
+    INSPECTION_BANK_ENABLED: booleanFromString.default(false),
+    INSPECTION_BANK_BIN: z.string().regex(/^\d{6}$/).default('970448'),
+    INSPECTION_BANK_NAME: z.string().default('Liobank (OCB)'),
+    INSPECTION_BANK_ACCOUNT: z.string().regex(/^\d{6,30}$/).optional(),
+    INSPECTION_BANK_HOLDER: z.string().trim().min(2).max(150).optional(),
   })
   .superRefine((value, context) => {
+    try{assertSandboxPolicy(value);}catch{context.addIssue({code:'custom',path:['PAYMENT_MAIN_SANDBOX_ENABLED'],message:'Cấu hình Sandbox không hợp lệ: cần nền tảng thanh toán, đúng database nội bộ và xác nhận riêng cho database chính.'});}
     if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {
       context.addIssue({
         code: "custom",
@@ -73,6 +114,11 @@ const envSchema = z
         path: ["COOKIE_SECURE"],
         message: "SameSite=None bắt buộc Secure=true",
       });
+    }
+
+    const smtpValues = [value.SMTP_HOST, value.SMTP_PORT, value.SMTP_USER, value.SMTP_PASSWORD, value.MAIL_FROM];
+    if (smtpValues.some(Boolean) && !smtpValues.every(Boolean)) {
+      context.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "Phải cấu hình đầy đủ SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD và MAIL_FROM" });
     }
 
     if (value.NODE_ENV === "production") {

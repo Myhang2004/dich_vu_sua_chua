@@ -1,0 +1,17 @@
+.dialog {
+  :global(.ant-modal-container), :global(.ant-modal-content) { padding: 24px 16px 16px; border-radius: 16px; }
+  :global(.ant-modal-confirm-body) { display: block; }
+  :global(.ant-modal-confirm-paragraph) { width: 100%; max-width: 100%; }
+  :global(.ant-modal-confirm-content) { margin: 0 !important; width: 100%; max-width: 100%; }
+  :global(.ant-modal-confirm-btns) { margin-top: 0; }
+  :global(.ant-modal-close) { color: #819087; }
+}
+.content { text-align: center; padding-top: 14px; color: #243e30; h2 { margin: 12px 0 7px; font-size: 21px; line-height: 1.4; font-weight: 650; } > p { margin: 0 0 13px; color: #65736a; font-size: 13px; line-height: 1.6; } }
+.icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; color: #376e53; background: #e7f1e9; font-size: 25px; }
+.approved { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; color: #3a7657; font-size: 13px; line-height: 1.6; }
+.arrivalIcon { position: relative; font-size: 28px; }
+.arrivalCheck { position: absolute; right: 10px; bottom: 12px; font-size: 14px; background: #e7f1e9; border-radius: 50%; }
+.nextStatus { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin: 0 0 12px; border-radius: 8px; text-align: left; background: #f1f6f2; color: #376e53; > span { font-size: 22px; flex: 0 0 auto; } div { display: grid; gap: 4px; } div > span { color: #67776b; font-size: 13px; line-height: 1.5; } strong { font-size: 15px; line-height: 1.5; font-weight: 600; } }
+.warning { display: grid; gap: 7px; padding: 12px; margin: 0 0 12px; border: 1px solid #e9d59f; border-radius: 8px; color: #9a751f; background: #fbf6e7; text-align: left; font-size: 13px; line-height: 1.6; strong { display: flex; align-items: center; gap: 8px; font-weight: 600; } }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; :global(.ant-btn) { margin: 0 !important; width: 100%; height: auto; min-height: 44px; padding: 10px 8px; border-radius: 8px; box-shadow: none; font-size: 13px; font-weight: 600; white-space: normal; } }
+@media(max-width:480px) { .dialog { max-width: calc(100vw - 24px); } .content h2 { font-size: 20px; } .warning { font-size: 12px; } }

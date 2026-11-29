@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const statuses = ["PENDING","MATCHING","AWAITING_BOOKING_CONFIRMATION","ASSIGNED","TRAVELING","INSPECTING","AWAITING_QUOTE_APPROVAL","QUOTE_APPROVED","REPAIRING","AWAITING_CUSTOMER_CONFIRMATION","COMPLETED","CANCELLED","NO_TECHNICIAN_FOUND"] as const;
+const statuses = ["PENDING","MATCHING","AWAITING_BOOKING_CONFIRMATION","ASSIGNED","TRAVELING","INSPECTING","AWAITING_QUOTE_APPROVAL","QUOTE_APPROVED","REPAIRING","AWAITING_CUSTOMER_CONFIRMATION","COMPLETED","CANCELLED","NO_TECHNICIAN_FOUND","REPAIR_DECLINED","CLOSED"] as const;
 export const adminRequestIdParamsSchema=z.object({id:z.string().regex(/^\d+$/,"ID không hợp lệ")}).strict();
 export const adminRequestListQuerySchema=z.object({
   search:z.string().trim().max(150).optional(),status:z.enum(statuses).optional(),deviceTypeId:z.string().regex(/^\d+$/).optional(),

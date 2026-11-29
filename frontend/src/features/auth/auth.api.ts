@@ -1,9 +1,16 @@
 import { http } from '../../api/http'
 import type { ApiSuccess, SessionData } from '../../types/api'
 export interface LoginInput { email: string; password: string }
-export interface RegisterInput { fullName: string; email: string; phone?: string; password: string; passwordConfirmation: string }
+export interface RegisterInput { accountType: 'CUSTOMER'; fullName: string; email: string; phone?: string; password: string; passwordConfirmation: string }
+export interface RegisterTechnicianInput { accountType: 'TECHNICIAN'; fullName: string; email: string; phone?: string; password: string; passwordConfirmation: string; bio?: string; experienceYears: number; serviceRadiusKm: number; baseLatitude: number; baseLongitude: number; baseAddressLine: string; baseWard: string; baseDistrict: string; baseCity: string; skillIds: string[]; workingDays: number[]; workStartTime: string; workEndTime: string }
+export type RegistrationInput = RegisterInput | RegisterTechnicianInput
 export async function login(input: LoginInput) { return (await http.post<ApiSuccess<SessionData>>('/auth/login', input)).data.data }
-export async function register(input: RegisterInput) { return (await http.post<ApiSuccess<SessionData>>('/auth/register', input)).data.data }
+export async function register(input: RegistrationInput) {
+  const { accountType, ...values } = input
+  const body = { ...values, phone: values.phone?.trim() || undefined, ...('bio' in values ? { bio: values.bio?.trim() || undefined } : {}) }
+  return (await http.post<ApiSuccess<SessionData>>(accountType === 'TECHNICIAN' ? '/auth/register/technician' : '/auth/register', body)).data.data
+}
+export async function listRegistrationSkills() { return (await http.get<ApiSuccess<Array<{id:string;name:string}>>>('/skills')).data.data }
 export async function refresh() { return (await http.post<ApiSuccess<SessionData>>('/auth/refresh')).data.data }
 export async function logout() { await http.post('/auth/logout') }
 

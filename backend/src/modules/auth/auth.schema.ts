@@ -38,10 +38,31 @@ export const registerCustomerSchema = z
     message: "Xác nhận mật khẩu không khớp",
   });
 
+export const registerTechnicianSchema = registerCustomerSchema.and(z.object({
+  bio: z.string().trim().max(5000).optional(),
+  experienceYears: z.coerce.number().int().min(0).max(60),
+  serviceRadiusKm: z.coerce.number().min(1).max(100),
+  baseLatitude: z.coerce.number().min(-90).max(90),
+  baseLongitude: z.coerce.number().min(-180).max(180),
+  baseAddressLine: z.string().trim().min(2).max(500),
+  baseWard: z.string().trim().min(1).max(100),
+  baseDistrict: z.string().trim().min(1).max(100),
+  baseCity: z.string().trim().min(1).max(100),
+  skillIds: z.array(z.string().regex(/^\d+$/)).min(1).max(20),
+  workingDays: z.array(z.coerce.number().int().min(0).max(6)).min(1).max(7),
+  workStartTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  workEndTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+})).superRefine((data, context) => {
+  if (data.workEndTime <= data.workStartTime) context.addIssue({ code: "custom", path: ["workEndTime"], message: "Giờ kết thúc phải sau giờ bắt đầu" });
+  if (new Set(data.skillIds).size !== data.skillIds.length) context.addIssue({ code: "custom", path: ["skillIds"], message: "Kỹ năng bị trùng" });
+  if (new Set(data.workingDays).size !== data.workingDays.length) context.addIssue({ code: "custom", path: ["workingDays"], message: "Ngày làm việc bị trùng" });
+});
+
 export const loginSchema = z.object({
   email: normalizedEmailSchema,
   password: z.string().min(1).max(128),
 });
 
 export type RegisterCustomerInput = z.infer<typeof registerCustomerSchema>;
+export type RegisterTechnicianInput = z.infer<typeof registerTechnicianSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

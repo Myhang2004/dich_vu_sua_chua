@@ -1,0 +1,38 @@
+// Voucher proposal only. Not imported by the active schema or Prisma client yet.
+// SQL migration is separately reviewed/applied only to test DB before activation.
+model ReviewVoucher {
+  id String @id @db.VarChar(36)
+  code String @unique(map:"voucher_code_uq") @db.VarChar(40)
+  customerId BigInt @map("customer_id") @db.UnsignedBigInt
+  sourceReviewId BigInt @unique(map:"voucher_review_uq") @map("source_review_id") @db.UnsignedBigInt
+  sourceServiceRequestId BigInt @map("source_service_request_id") @db.UnsignedBigInt
+  status String @default("AVAILABLE") @db.VarChar(20)
+  percent Int @default(10) @db.UnsignedTinyInt
+  issuedAt DateTime @default(now()) @map("issued_at") @db.DateTime(3)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  usedAt DateTime? @map("used_at") @db.DateTime(3)
+  redemptions VoucherRedemption[]
+  @@index([customerId,status,expiresAt],map:"voucher_wallet_idx")
+  @@map("review_vouchers")
+}
+
+model VoucherRedemption {
+  id String @id @db.VarChar(36)
+  voucherId String @map("voucher_id") @db.VarChar(36)
+  serviceRequestId BigInt @map("service_request_id") @db.UnsignedBigInt
+  purpose String @db.VarChar(20)
+  status String @default("RESERVED") @db.VarChar(20)
+  activeVoucherKey String? @unique(map:"voucher_active_uq") @map("active_voucher_key") @db.VarChar(36)
+  activePaymentKey String? @unique(map:"voucher_payment_uq") @map("active_payment_key") @db.VarChar(100)
+  paymentTransactionId String? @unique(map:"voucher_paypal_uq") @map("payment_transaction_id") @db.VarChar(36)
+  grossAmountVnd Decimal @map("gross_amount_vnd") @db.Decimal(12,2)
+  inspectionBaseVnd Decimal @map("inspection_base_vnd") @db.Decimal(12,2)
+  discountAmountVnd Decimal @map("discount_amount_vnd") @db.Decimal(12,2)
+  netAmountVnd Decimal @map("net_amount_vnd") @db.Decimal(12,2)
+  reservedAt DateTime @default(now()) @map("reserved_at") @db.DateTime(3)
+  usedAt DateTime? @map("used_at") @db.DateTime(3)
+  releasedAt DateTime? @map("released_at") @db.DateTime(3)
+  voucher ReviewVoucher @relation(fields:[voucherId],references:[id],onDelete:Restrict,onUpdate:Cascade)
+  @@index([serviceRequestId,purpose,status],map:"voucher_request_idx")
+  @@map("voucher_redemptions")
+}

@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import {PaypalReturnPage} from './components/PaypalInspectionPanel'
+import {VoucherWallet} from './components/VoucherWallet'
 import { useAuth } from './features/auth/useAuth'
 import { ProtectedRoute, RoleRoute } from './features/auth/ProtectedRoute'
 import { DashboardPage } from './pages/DashboardPage'
@@ -8,8 +10,9 @@ import { BookingStatusPage } from './pages/BookingStatusPage'
 import { SubmittedRequestPage } from './pages/SubmittedRequestPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
-import { TechnicianDashboardPage } from './pages/TechnicianDashboardPage'
+import { TechnicianEntryPage } from './pages/TechnicianEntryPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
+import {AdminAiPage} from './pages/AdminAiPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { AdminTechniciansPage } from './pages/AdminTechniciansPage'
 import { AdminTechnicianDetailPage } from './pages/AdminTechnicianDetailPage'
@@ -21,16 +24,18 @@ import { AdminRequestDetailPage } from './pages/AdminRequestDetailPage'
 
 function homeForRole(role?: string) { if (role === 'ADMIN') return '/admin'; return '/app' }
 function StartRoute() { const { user } = useAuth(); return <Navigate to={user ? homeForRole(user.role) : '/login'} replace /> }
-function RoleDashboard() { const { user } = useAuth(); return user?.role === 'TECHNICIAN' ? <TechnicianDashboardPage /> : <DashboardPage /> }
+function RoleDashboard() { const { user } = useAuth(); return user?.role === 'TECHNICIAN' ? <TechnicianEntryPage /> : <DashboardPage /> }
 export default function App() {
   return <Routes>
     <Route path="/" element={<StartRoute />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/register" element={<RegisterPage />} />
+    <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/payments/paypal/:id" element={<PaypalReturnPage/>}/></Route>
+    <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/vouchers" element={<VoucherWallet/>}/></Route>
     <Route element={<ProtectedRoute />}><Route path="/forbidden" element={<ForbiddenPage />} /></Route>
     <Route element={<RoleRoute allowedRoles={['CUSTOMER', 'TECHNICIAN']} />}><Route path="/app" element={<RoleDashboard />} /></Route>
     <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/requests/new" element={<CreateServiceRequestPage />} /><Route path="/requests/:id/submitted" element={<SubmittedRequestPage />} /><Route path="/requests/:id/matches" element={<MatchingResultsPage />} /><Route path="/bookings/:id" element={<BookingStatusPage />} /></Route>
-    <Route element={<RoleRoute allowedRoles={['ADMIN']} />}><Route path="/admin" element={<AdminDashboardPage />} /><Route path="/admin/users" element={<AdminUsersPage />} /><Route path="/admin/users/:id" element={<AdminUserDetailPage />} /><Route path="/admin/technicians" element={<AdminTechniciansPage />} /><Route path="/admin/technicians/:id" element={<AdminTechnicianDetailPage />} /><Route path="/admin/catalog" element={<AdminCatalogPage />} /><Route path="/admin/requests" element={<AdminRequestsPage />} /><Route path="/admin/requests/:id" element={<AdminRequestDetailPage />} /></Route>
+    <Route element={<RoleRoute allowedRoles={['ADMIN']} />}><Route path="/admin" element={<AdminDashboardPage />} /><Route path="/admin/ai" element={<AdminAiPage/>}/><Route path="/admin/users" element={<AdminUsersPage />} /><Route path="/admin/users/:id" element={<AdminUserDetailPage />} /><Route path="/admin/technicians" element={<AdminTechniciansPage />} /><Route path="/admin/technicians/:id" element={<AdminTechnicianDetailPage />} /><Route path="/admin/catalog" element={<AdminCatalogPage />} /><Route path="/admin/requests" element={<AdminRequestsPage />} /><Route path="/admin/requests/:id" element={<AdminRequestDetailPage />} /></Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 }

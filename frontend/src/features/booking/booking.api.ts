@@ -1,17 +1,29 @@
+import type {AssignmentFields} from '../assignment/assignment.api'
+import type { InspectionSettlement } from '../quotation/quotation.api'
+import type { TransferDemoState } from '../quotation/inspection-transfer-demo'
 import { http } from '../../api/http'
 import type { ApiSuccess } from '../../types/api'
 
 export interface Booking {
+  scheduleVersion: number
+  assignmentSource: string
   id: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED'
   scheduledStartAt: string
   scheduledEndAt: string
   responseDeadlineAt: string
+  rejectionReason: string | null
   createdAt: string
-  serviceRequest: {
+  serviceRequest: InspectionSettlement & AssignmentFields & {
+    transferDemo?: {state:TransferDemoState}|null
+    quotations: Array<{id:string;totalAmount:string;technicianResponse:string|null;status:string;rejectionReason:string|null;version:number}>
     id: string
     code: string
     title: string
+    inspectionFee: string
+    description: string
+    preferredStartAt?: string
+    preferredEndAt?: string
     status: string
     contactName: string
     contactPhone: string
@@ -20,6 +32,7 @@ export interface Booking {
     ward: string | null
     district: string | null
     city: string
+    images: Array<{ id: string; imageUrl: string }>
   }
   technician: {
     id: string

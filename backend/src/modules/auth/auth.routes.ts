@@ -10,12 +10,14 @@ import {
   meController,
   refreshController,
   registerCustomerController,
+  registerTechnicianController,
 } from "./auth.controller.js";
-import { loginSchema, registerCustomerSchema } from "./auth.schema.js";
+import { loginSchema, registerCustomerSchema, registerTechnicianSchema } from "./auth.schema.js";
 
 export const authRouter = Router();
 
 authRouter.post("/register", authRateLimiter, validateBody(registerCustomerSchema), registerCustomerController);
+authRouter.post("/register/technician", authRateLimiter, validateBody(registerTechnicianSchema), registerTechnicianController);
 authRouter.post("/login", authRateLimiter, validateBody(loginSchema), loginController);
 authRouter.post("/refresh", authRateLimiter, verifyCookieRequestOrigin, refreshController);
 authRouter.post("/logout", authRateLimiter, verifyCookieRequestOrigin, logoutController);

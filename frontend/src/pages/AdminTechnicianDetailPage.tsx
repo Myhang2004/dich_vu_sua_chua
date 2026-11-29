@@ -1,15 +1,21 @@
-import { ArrowLeftOutlined, CalendarOutlined, EnvironmentOutlined, MailOutlined, PhoneOutlined, StarFilled, ToolOutlined, UserOutlined } from '@ant-design/icons'
-import { Alert, Button, Descriptions, Spin, Tag } from 'antd'
+import { ArrowLeftOutlined, CalendarOutlined, CheckCircleOutlined, CheckOutlined, ClockCircleOutlined, EnvironmentOutlined, IdcardOutlined, MailOutlined, PhoneOutlined, StarOutlined, ToolOutlined } from '@ant-design/icons'
+import { Alert, Button, Spin, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { apiErrorMessage } from '../api/http'
+import { AdminLayout } from '../components/AdminLayout'
+import { HomeApplianceIcon } from '../components/HomeApplianceIcon'
 import { getAdminTechnician, type AdminTechnicianDetail } from '../features/admin/admin.api'
+import { applianceKind } from '../features/service-request/dashboard-presentation'
 import styles from './AdminTechnicianDetailPage.module.scss'
 
 const days=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy']
+const week=[1,2,3,4,5,6,0]
+const dayLabels=['T2','T3','T4','T5','T6','T7','CN']
 const levels:Record<string,string>={BASIC:'Cơ bản',INTERMEDIATE:'Trung cấp',ADVANCED:'Nâng cao',EXPERT:'Chuyên gia'}
 const workingStatuses:Record<string,string>={AVAILABLE:'Sẵn sàng nhận việc',BUSY:'Đang bận',OFFLINE:'Ngoại tuyến'}
-
+const date=(value:string)=>new Date(value).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'})
+const time=(value:string)=>new Date(value).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
 function skillApproval(status:AdminTechnicianDetail['approvalStatus'],approved:boolean){
   if(status==='PENDING')return{label:'Chờ duyệt',color:'gold'}
   if(status==='REJECTED')return{label:'Chưa duyệt',color:'error'}
@@ -17,23 +23,67 @@ function skillApproval(status:AdminTechnicianDetail['approvalStatus'],approved:b
 }
 
 export function AdminTechnicianDetailPage(){
-  const{id}=useParams();const navigate=useNavigate();const[data,setData]=useState<AdminTechnicianDetail>();const[error,setError]=useState('')
-  useEffect(()=>{if(!id)return;void getAdminTechnician(id).then(setData).catch((reason)=>setError(apiErrorMessage(reason)))},[id])
-  if(error)return <div className={styles.state}><Alert type="error" showIcon message={error}/><Button onClick={()=>navigate('/admin/technicians')}>Quay lại danh sách</Button></div>
-  if(!data)return <div className={styles.state}><Spin size="large"/></div>
-  const approval=data.approvalStatus==='APPROVED'?{text:'Đã duyệt',color:'success'}:data.approvalStatus==='PENDING'?{text:'Chờ duyệt',color:'gold'}:{text:'Đã từ chối',color:'error'}
+  const {id}=useParams()
+  const navigate=useNavigate()
+  const [data,setData]=useState<AdminTechnicianDetail>()
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    if(!id)return
+    let current=true
+    setError('')
+    void getAdminTechnician(id).then(value=>{if(current)setData(value)}).catch(reason=>{if(current)setError(apiErrorMessage(reason))})
+    return()=>{current=false}
+  },[id])
+  if(error)return <AdminLayout active="technicians"><div className={styles.state}><Alert type="error" showIcon message={error}/><Button onClick={()=>navigate('/admin/technicians')}>Quay lại danh sách</Button></div></AdminLayout>
+  if(!data||data.userId!==id)return <AdminLayout active="technicians"><div className={styles.state}><Spin size="large"/></div></AdminLayout>
 
-  return <div className={styles.page}>
-    <header><div><button onClick={()=>navigate('/admin/technicians')}><ArrowLeftOutlined/> Danh sách KTV</button><strong><span><ToolOutlined/></span>Chi tiết hồ sơ</strong><i/></div></header>
-    <main>
-      <section className={styles.profile}><div className={styles.avatar}>{data.user.fullName.trim().charAt(0).toUpperCase()}</div><div><div className={styles.title}><h1>{data.user.fullName}</h1><Tag color={approval.color}>{approval.text}</Tag><Tag color={data.user.status==='ACTIVE'?'success':'error'}>{data.user.status==='ACTIVE'?'Tài khoản hoạt động':'Tài khoản tạm ngưng'}</Tag></div><p><MailOutlined/> {data.user.email} {data.user.phone&&<><span>·</span><PhoneOutlined/> {data.user.phone}</>}</p></div></section>
-      <section className={styles.stats}><article><StarFilled/><b>{Number(data.averageRating).toFixed(1)}/5</b><span>{data.reviewCount} lượt đánh giá</span></article><article><ToolOutlined/><b>{data.completedJobCount}</b><span>Công việc hoàn thành</span></article><article><UserOutlined/><b>{data.experienceYears} năm</b><span>Kinh nghiệm</span></article><article><EnvironmentOutlined/><b>{data.serviceRadiusKm} km</b><span>Bán kính phục vụ</span></article></section>
-      <div className={styles.grid}>
-        <section className={styles.card}><h2>Thông tin hồ sơ</h2><Descriptions column={1} size="small"><Descriptions.Item label="Giới thiệu">{data.bio||'Chưa cập nhật'}</Descriptions.Item><Descriptions.Item label="Trạng thái làm việc">{workingStatuses[data.workingStatus]||data.workingStatus}</Descriptions.Item><Descriptions.Item label="Ngày tham gia">{new Date(data.user.createdAt).toLocaleDateString('vi-VN')}</Descriptions.Item><Descriptions.Item label="Đăng nhập gần nhất">{data.user.lastLoginAt?new Date(data.user.lastLoginAt).toLocaleString('vi-VN'):'Chưa đăng nhập'}</Descriptions.Item></Descriptions></section>
-        <section className={styles.card}><h2>Kỹ năng chuyên môn</h2>{data.skills.length?<div className={styles.skills}>{data.skills.map((item)=>{const state=skillApproval(data.approvalStatus,item.isVerified);return <div key={item.skill.id}><div><b>{item.skill.name}</b><Tag color={state.color}>{state.label}</Tag></div><p>{levels[item.proficiencyLevel]||item.proficiencyLevel} · {item.experienceYears} năm kinh nghiệm</p></div>})}</div>:<p className={styles.muted}>Chưa cập nhật kỹ năng.</p>}</section>
-        <section className={`${styles.card} ${styles.wide}`}><h2><CalendarOutlined/> Lịch làm việc</h2>{data.schedules.length?<div className={styles.schedule}>{data.schedules.map((item)=><div key={item.id}><b>{days[item.dayOfWeek]}</b><span>{item.startTime.slice(11,16)} – {item.endTime.slice(11,16)}</span></div>)}</div>:<p className={styles.muted}>Kỹ thuật viên chưa thiết lập lịch làm việc.</p>}</section>
-        <section className={`${styles.card} ${styles.wide}`}><h2>Chứng chỉ và giấy tờ</h2><div className={styles.future}>Chức năng tải lên và xác minh chứng chỉ được định hướng phát triển ở phiên bản tiếp theo.</div></section>
+  const approval=data.approvalStatus==='APPROVED'?{text:'Đã duyệt hồ sơ',color:'success'}:data.approvalStatus==='PENDING'?{text:'Chờ duyệt hồ sơ',color:'gold'}:{text:'Đã từ chối hồ sơ',color:'error'}
+  const allSkillsVerified=data.skills.length>0&&data.approvalStatus==='APPROVED'&&data.skills.every(item=>item.isVerified)
+  const weekly=week.map(day=>{
+    const intervals=data.schedules.filter(item=>item.dayOfWeek===day).map(item=>({start:item.startTime.slice(11,16),end:item.endTime.slice(11,16)})).sort((a,b)=>a.start.localeCompare(b.start))
+    return {day,intervals}
+  })
+  const scheduleGroups:Array<{indices:number[];hours:string}>=[]
+  weekly.forEach((item,index)=>{
+    if(!item.intervals.length)return
+    const hours=item.intervals.map(period=>period.start+' – '+period.end).join(' · ')
+    const previous=scheduleGroups.at(-1)
+    if(previous&&previous.hours===hours&&previous.indices.at(-1)===index-1)previous.indices.push(index)
+    else scheduleGroups.push({indices:[index],hours})
+  })
+  const stats=[
+    {icon:<StarOutlined/>,value:Number(data.averageRating).toFixed(1)+'/5',label:data.reviewCount+' lượt đánh giá',tone:'amber'},
+    {icon:<CheckCircleOutlined/>,value:data.completedJobCount,label:'Hoàn thành',tone:'green'},
+    {icon:<ToolOutlined/>,value:data.experienceYears+' năm',label:'Kinh nghiệm',tone:'green'},
+    {icon:<EnvironmentOutlined/>,value:data.serviceRadiusKm+' km',label:'Bán kính phục vụ',tone:'blue'}
+  ]
+
+  return <AdminLayout active="technicians">
+    <div className={styles.intro}><button onClick={()=>navigate('/admin/technicians')}><ArrowLeftOutlined/> Kỹ thuật viên <span>/ Chi tiết hồ sơ</span></button><h1>Chi tiết kỹ thuật viên</h1></div>
+    <section className={styles.profile} aria-label="Hồ sơ kỹ thuật viên">
+      <div className={styles.identity}>
+        <span className={styles.avatar}>{data.user.fullName.trim().charAt(0).toUpperCase()}</span>
+        <div className={styles.contact}><h2>{data.user.fullName}</h2><a href={'mailto:'+data.user.email} title={data.user.email}><MailOutlined/><span>{data.user.email}</span></a>{data.user.phone&&<a href={'tel:'+data.user.phone}><PhoneOutlined/><span>{data.user.phone}</span></a>}</div>
+        <div className={styles.approval}><Tag color={approval.color} icon={data.approvalStatus==='APPROVED'?<CheckCircleOutlined/>:undefined}>{approval.text}</Tag><span className={data.user.status==='ACTIVE'?undefined:styles.accountWarning}>{data.user.status==='ACTIVE'?'Tài khoản hoạt động':'Tài khoản tạm ngưng'}</span></div>
       </div>
-    </main>
-  </div>
+      <div className={styles.stats} aria-label="Thống kê kỹ thuật viên">{stats.map(item=><article key={item.label}><span className={styles[item.tone]}>{item.icon}</span><strong>{item.value}</strong><p>{item.label}</p></article>)}</div>
+    </section>
+    <section className={styles.card}>
+      <h2><IdcardOutlined/> Thông tin hồ sơ</h2>
+      <p className={styles.bio}><span>Giới thiệu:</span> {data.bio||'Chưa cập nhật'}</p>
+      <dl className={styles.accountInfo}><div><dt>Trạng thái làm việc</dt><dd className={data.workingStatus==='AVAILABLE'?styles.available:undefined}><i aria-hidden="true"/>{workingStatuses[data.workingStatus]||data.workingStatus}</dd></div><div><dt>Ngày tham gia</dt><dd>{date(data.user.createdAt)}</dd></div><div><dt>Đăng nhập gần nhất</dt><dd title={data.user.lastLoginAt?new Date(data.user.lastLoginAt).toLocaleString('vi-VN'):undefined}>{data.user.lastLoginAt?date(data.user.lastLoginAt)+' · '+time(data.user.lastLoginAt):'Chưa đăng nhập'}</dd></div></dl>
+    </section>
+    <section className={styles.card} aria-labelledby="technician-skills-title">
+      <div className={styles.sectionHeading}><h2 id="technician-skills-title"><ToolOutlined/> Kỹ năng chuyên môn</h2><span>{data.skills.length} kỹ năng</span></div>
+      {data.skills.length?<><div className={styles.tableWrap}><table className={styles.skills}><thead><tr><th scope="col">Kỹ năng</th><th scope="col">Trình độ</th><th scope="col">Kinh nghiệm</th>{!allSkillsVerified&&<th scope="col">Xác minh</th>}</tr></thead><tbody>{data.skills.map(item=>{
+        const state=skillApproval(data.approvalStatus,item.isVerified)
+        return <tr key={item.skill.id}><td><span className={styles.skillName}><span className={styles.deviceIcon}><HomeApplianceIcon kind={applianceKind(item.skill.name)} size={21}/></span><span>{item.skill.name}</span></span></td><td>{levels[item.proficiencyLevel]||item.proficiencyLevel}</td><td>{item.experienceYears} năm</td>{!allSkillsVerified&&<td><Tag className={styles.skillStatus} color={state.color}>{state.label}</Tag></td>}</tr>
+      })}</tbody></table></div>{allSkillsVerified&&<p className={styles.skillNotice}><CheckCircleOutlined/> Các kỹ năng đã được duyệt cùng hồ sơ.</p>}</>:<p className={styles.muted}>Chưa cập nhật kỹ năng.</p>}
+    </section>
+    <section className={styles.card} aria-labelledby="technician-schedule-title">
+      <h2 id="technician-schedule-title"><CalendarOutlined/> Lịch làm việc</h2>
+      <div className={styles.week} aria-label="Các ngày đã đăng ký lịch làm việc">{weekly.map((item,index)=><div key={item.day} className={item.intervals.length?styles.scheduled:undefined} aria-label={days[item.day]+': '+(item.intervals.length?item.intervals.map(period=>period.start+' – '+period.end).join(', '):'Chưa đăng ký lịch')} title={days[item.day]+': '+(item.intervals.length?item.intervals.map(period=>period.start+' – '+period.end).join(', '):'Chưa đăng ký lịch')}><span>{dayLabels[index]}</span><span aria-hidden="true">{item.intervals.length?<CheckOutlined/>:'–'}</span></div>)}</div>
+      {scheduleGroups.length?<div className={styles.schedule}>{scheduleGroups.map(group=><div key={group.indices[0]}><span><ClockCircleOutlined className={styles.clock}/>{group.indices.length===7?'Hằng ngày':group.indices.length===1?days[week[group.indices[0]]]:days[week[group.indices[0]]]+' – '+days[week[group.indices[group.indices.length-1]]]}</span><strong>{group.hours}</strong></div>)}</div>:<p className={styles.muted}>Kỹ thuật viên chưa thiết lập lịch làm việc.</p>}
+    </section>
+  </AdminLayout>
 }

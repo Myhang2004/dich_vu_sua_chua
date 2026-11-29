@@ -1,0 +1,23 @@
+import {Router} from 'express';
+import {z} from 'zod';
+import {authenticate,requireRole} from '../../middleware/authenticate.js';
+import {validateBody,validateParams} from '../../middleware/validate-request.js';
+import {prisma} from '../../config/database.js';
+import {api,getPolicy,setPolicy,listOpenJobs,claimJob,reportUnable,retryAssignment,type Identity} from './assignment.service.js';
+import {rankEligible} from './assignment-eligibility.js';
+import {AppError} from '../../shared/errors/app-error.js';
+
+const id=z.string().regex(/^\d+$/);const params=z.object({id}).strict();const version=z.number().int().positive();
+export const assignmentRouter=Router();assignmentRouter.use(authenticate);
+const who=(req:any)=>req.auth as Identity;
+assignmentRouter.get('/policy',requireRole('ADMIN'),async(_req,res)=>{res.json({success:true,data:await getPolicy()})});
+assignmentRouter.put('/policy',requireRole('ADMIN'),validateBody(z.object({autoAssignLeadHours:z.union([z.literal(12),z.literal(24)])}).strict()),async(req,res)=>{res.json({success:true,data:api(await setPolicy(req.body.autoAssignLeadHours,who(req)))})});
+assignmentRouter.get('/jobs',requireRole('TECHNICIAN'),async(req,res)=>{res.json({success:true,data:await listOpenJobs(who(req))})});
+assignmentRouter.post('/requests/:id/claim',requireRole('TECHNICIAN'),validateParams(params),validateBody(z.object({scheduleVersion:version}).strict()),async(req,res)=>{res.json({success:true,data:await claimJob(req.params.id as string,req.body.scheduleVersion,who(req))})});
+assignmentRouter.post('/requests/:id/unable',requireRole('TECHNICIAN'),validateParams(params),validateBody(z.object({scheduleVersion:version,reason:z.string().trim().min(10).max(500)}).strict()),async(req,res)=>{res.json({success:true,data:await reportUnable(req.params.id as string,req.body.scheduleVersion,req.body.reason,who(req))})});
+assignmentRouter.get('/admin/needs-help',requireRole('ADMIN'),async(_req,res)=>{res.json({success:true,data:api(await prisma.serviceRequest.findMany({where:{isTestRequest:false,assignmentStatus:'NEEDS_ADMIN',serviceStatus:'WAITING_SERVICE'},orderBy:{preferredStartAt:'asc'},take:100,select:{id:true,code:true,title:true,preferredStartAt:true,scheduleVersion:true,assignmentFailureReason:true}}))})});
+assignmentRouter.get('/requests/:id/candidates',requireRole('ADMIN'),validateParams(params),async(req,res)=>{const request=await prisma.serviceRequest.findUnique({where:{id:BigInt(req.params.id as string)}});if(!request)throw new AppError(404,'SERVICE_REQUEST_NOT_FOUND','Không tìm thấy yêu cầu');const {scored}=await rankEligible(prisma,request,new Date());res.json({success:true,data:scored.map(s=>({id:String(s.candidate.id),name:s.candidate.user.fullName,score:s.scores.total}))})});
+assignmentRouter.post('/requests/:id/retry',requireRole('ADMIN'),validateParams(params),validateBody(z.object({scheduleVersion:version,technicianId:id.optional()}).strict()),async(req,res)=>{res.json({success:true,data:await retryAssignment(req.params.id as string,req.body.scheduleVersion,req.body.technicianId)})});
+assignmentRouter.get('/notifications',async(req,res)=>{res.json({success:true,data:api(await prisma.dispatchNotification.findMany({where:{userId:BigInt(who(req).userId),serviceRequest:{isTestRequest:false}},orderBy:{createdAt:'desc'},take:30}))})});
+assignmentRouter.patch('/notifications/:id/read',validateParams(params),async(req,res)=>{await prisma.dispatchNotification.updateMany({where:{id:BigInt(req.params.id as string),userId:BigInt(who(req).userId)},data:{readAt:new Date()}});res.json({success:true,data:{ok:true}})});
+assignmentRouter.get('/requests/:id/history',validateParams(params),async(req,res)=>{const identity=who(req);const request=await prisma.serviceRequest.findFirst({where:{id:BigInt(req.params.id as string),...(identity.role==='ADMIN'?{}:identity.role==='CUSTOMER'?{customerId:BigInt(identity.userId)}:{assignedTechnicianUserId:BigInt(identity.userId)})}});if(!request)throw new AppError(404,'SERVICE_REQUEST_NOT_FOUND','Không tìm thấy yêu cầu');res.json({success:true,data:api(await prisma.assignmentEvent.findMany({where:{serviceRequestId:request.id},orderBy:{createdAt:'desc'}}))})});

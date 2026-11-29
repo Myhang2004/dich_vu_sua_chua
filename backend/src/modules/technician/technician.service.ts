@@ -27,6 +27,7 @@ async function serializable<T>(operation: (tx: Prisma.TransactionClient) => Prom
 const profileSelect = {
   id: true, userId: true, bio: true, experienceYears: true, approvalStatus: true,
   workingStatus: true, serviceRadiusKm: true, baseLatitude: true, baseLongitude: true,
+  baseAddressLine: true, baseWard: true, baseDistrict: true, baseCity: true,
   averageRating: true, reviewCount: true, completedJobCount: true, maxConcurrentJobs: true,
   approvedAt: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.TechnicianProfileSelect;
@@ -108,7 +109,7 @@ export async function setTechnicianApproval(technicianUserId: string, status: "A
     const profile = await tx.technicianProfile.findUnique({ where: { userId: BigInt(technicianUserId) }, select: { id: true, approvalStatus: true } });
     if (!profile) throw new AppError(404, "TECHNICIAN_PROFILE_NOT_FOUND", "Không tìm thấy hồ sơ kỹ thuật viên");
     if (profile.approvalStatus === "APPROVED" && status === "REJECTED") throw new AppError(409, "INVALID_APPROVAL_TRANSITION", "Hồ sơ đã duyệt không thể chuyển thành từ chối; hãy tạm ngưng tài khoản nếu cần");
-    const updated = await tx.technicianProfile.update({ where: { id: profile.id }, data: { approvalStatus: status, approvedByUserId: BigInt(adminUserId), approvedAt: status === "APPROVED" ? new Date() : null, workingStatus: status === "APPROVED" ? undefined : "OFFLINE" }, select: profileSelect });
+    const updated = await tx.technicianProfile.update({ where: { id: profile.id }, data: { approvalStatus: status, approvedByUserId: BigInt(adminUserId), approvedAt: status === "APPROVED" ? new Date() : null, workingStatus: status === "APPROVED" ? "AVAILABLE" : "OFFLINE" }, select: profileSelect });
     await tx.technicianSkill.updateMany({ where: { technicianId: profile.id }, data: { isVerified: status === "APPROVED" } });
     await tx.securityAuditLog.create({ data: { userId: BigInt(adminUserId), eventType: "ADMIN_ACTION", success: true, ipAddress, metadata: { action: "TECHNICIAN_APPROVAL_CHANGED", technicianUserId, status } } });
     return updated;

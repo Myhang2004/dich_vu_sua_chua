@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import multer from "multer";
 import { ZodError } from "zod";
 
 import { AppError } from "../shared/errors/app-error.js";
@@ -13,6 +14,19 @@ export const errorHandler: ErrorRequestHandler = (
     status?: number;
     type?: string;
   };
+
+  if (error instanceof multer.MulterError) {
+    const tooLarge = error.code === "LIMIT_FILE_SIZE";
+    response.status(422).json({
+      success: false,
+      error: {
+        code: tooLarge ? "IMAGE_TOO_LARGE" : "IMAGE_UPLOAD_LIMIT",
+        message: tooLarge ? "Mỗi ảnh không được vượt quá 5 MB" : "Mỗi yêu cầu được tải lên tối đa 5 ảnh",
+        requestId: response.locals.requestId,
+      },
+    });
+    return;
+  }
 
   if (httpError.status === 413 || httpError.type === "entity.too.large") {
     response.status(413).json({

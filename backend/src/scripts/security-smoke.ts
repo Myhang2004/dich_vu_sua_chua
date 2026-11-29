@@ -72,7 +72,7 @@ const oversizedResponse = await fetch(`${baseUrl}${env.API_PREFIX}/oversized-tes
 record("Oversized JSON is rejected", oversizedResponse.status === 413 && (await oversizedResponse.text()).includes("PAYLOAD_TOO_LARGE"), "HTTP 413");
 
 let rateLimited = false;
-for (let index = 0; index < env.RATE_LIMIT_MAX + 2; index += 1) {
+for (let index = 0; index < env.READ_RATE_LIMIT_MAX + 2; index += 1) {
   const response = await fetch(`${baseUrl}${env.API_PREFIX}/health`);
   if (response.status === 429) {
     rateLimited = true;

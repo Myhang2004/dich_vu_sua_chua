@@ -17,7 +17,7 @@ function conflict(error: unknown): never {
 export async function listActiveDeviceTypes() {
   const items = await prisma.deviceType.findMany({
     where: { isActive: true },
-    select: { id: true, name: true, description: true, iconUrl: true },
+    select: { id: true, name: true, description: true, iconUrl: true, inspectionFee: true },
     orderBy: { name: "asc" },
   });
   return items.map(serialize);
@@ -38,7 +38,7 @@ export async function listCatalogForAdmin() {
   const items = await prisma.deviceType.findMany({
     orderBy: { name: "asc" },
     select: {
-      id: true, name: true, description: true, iconUrl: true, isActive: true, createdAt: true,
+      id: true, name: true, description: true, iconUrl: true, inspectionFee: true, isActive: true, createdAt: true,
       _count: { select: { serviceRequests: true } },
       problemTypes: {
         orderBy: { name: "asc" },
@@ -53,6 +53,7 @@ export async function listCatalogForAdmin() {
   });
   return items.map((device) => ({
     ...serialize(device),
+    inspectionFee: device.inspectionFee.toString(),
     problemTypes: device.problemTypes.map((problem) => ({
       ...serialize(problem), deviceTypeId: problem.deviceTypeId.toString(),
       requiredSkills: problem.requiredSkills.map((mapping) => ({ id: mapping.skill.id.toString(), name: mapping.skill.name })),
@@ -67,11 +68,11 @@ async function audit(tx: Prisma.TransactionClient, context: AuditContext, action
 export async function createDeviceType(input: CreateDeviceTypeInput, context: AuditContext) {
   try {
     const item = await prisma.$transaction(async (tx) => {
-      const created = await tx.deviceType.create({ data: input, select: { id: true, name: true, description: true, iconUrl: true, isActive: true } });
+      const created = await tx.deviceType.create({ data: input, select: { id: true, name: true, description: true, iconUrl: true, inspectionFee: true, isActive: true } });
       await audit(tx, context, "DEVICE_TYPE_CREATED", created.id);
       return created;
     });
-    return serialize(item);
+    return { ...serialize(item), inspectionFee: item.inspectionFee.toString() };
   } catch (error) { return conflict(error); }
 }
 
@@ -80,11 +81,11 @@ export async function updateDeviceType(id: string, input: UpdateDeviceTypeInput,
     const item = await prisma.$transaction(async (tx) => {
       const current = await tx.deviceType.findUnique({ where: { id: BigInt(id) }, select: { id: true } });
       if (!current) throw new AppError(404, "DEVICE_TYPE_NOT_FOUND", "Không tìm thấy loại thiết bị");
-      const updated = await tx.deviceType.update({ where: { id: current.id }, data: input, select: { id: true, name: true, description: true, iconUrl: true, isActive: true } });
+      const updated = await tx.deviceType.update({ where: { id: current.id }, data: input, select: { id: true, name: true, description: true, iconUrl: true, inspectionFee: true, isActive: true } });
       await audit(tx, context, "DEVICE_TYPE_UPDATED", updated.id);
       return updated;
     });
-    return serialize(item);
+    return { ...serialize(item), inspectionFee: item.inspectionFee.toString() };
   } catch (error) { return conflict(error); }
 }
 

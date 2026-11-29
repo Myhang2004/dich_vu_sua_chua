@@ -1,10 +1,17 @@
 import cookieParser from "cookie-parser";
+import {incidentAiRouter} from './modules/incident-ai/incident-ai.routes.js';
+import {incidentAiAdminRouter} from './modules/incident-ai/incident-ai.admin-routes.js';
+import {paypalRouter} from './modules/payment/paypal.routes.js';
+import {reviewVoucherRouter} from './modules/payment/review-voucher.routes.js';
 import cors from "cors";
 import express, { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import path from "node:path";
+import {apiReadRateLimiter,apiWriteRateLimiter} from './middleware/api-rate-limit.js';
 import helmet from "helmet";
 
 import { env } from "./config/env.js";
+import {locationRouter} from './modules/location/location.routes.js';
+import { assignmentRouter } from "./modules/assignment/assignment.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestContext } from "./middleware/request-context.js";
@@ -14,7 +21,7 @@ import { adminTechnicianRouter, skillsRouter, technicianRouter } from "./modules
 import { adminMatchingRouter, matchingRouter } from "./modules/matching/matching.routes.js";
 import { bookingRouter, serviceRequestBookingRouter } from "./modules/booking/booking.routes.js";
 import { adminCatalogRouter, catalogRouter } from "./modules/catalog/catalog.routes.js";
-import { quotationRouter, serviceRequestQuotationRouter } from "./modules/quotation/quotation.routes.js";
+import { quotationRouter, serviceRequestQuotationRouter,inspectionPaymentAdminRouter } from "./modules/quotation/quotation.routes.js";
 import { completionRouter, reviewRouter } from "./modules/completion/completion.routes.js";
 import { adminDashboardRouter } from "./modules/admin-dashboard/admin-dashboard.routes.js";
 import { adminUserRouter } from "./modules/admin-user/admin-user.routes.js";
@@ -31,22 +38,6 @@ app.use(helmet());
 app.use(requestContext);
 
 app.use(
-  rateLimit({
-    windowMs: env.RATE_LIMIT_WINDOW_MS,
-    limit: env.RATE_LIMIT_MAX,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: {
-      success: false,
-      error: {
-        code: "RATE_LIMIT_EXCEEDED",
-        message: "Có quá nhiều yêu cầu. Vui lòng thử lại sau.",
-      },
-    },
-  }),
-);
-
-app.use(
   cors({
     origin(origin, callback) {
       if (!origin || env.CORS_ORIGINS.includes(origin)) {
@@ -58,13 +49,20 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
-    exposedHeaders: ["X-Request-Id", "RateLimit"],
+    allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id", "Idempotency-Key"],
+    exposedHeaders: ["X-Request-Id", "RateLimit", "Retry-After"],
     maxAge: 600,
   }),
 );
 
 app.use(cookieParser());
+app.use(apiReadRateLimiter,apiWriteRateLimiter);
+app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads"), {
+  dotfiles: "deny",
+  fallthrough: false,
+  maxAge: "1d",
+  setHeaders(response) { response.setHeader("Cross-Origin-Resource-Policy", "cross-origin"); },
+}));
 app.use(express.json({ limit: env.REQUEST_BODY_LIMIT, strict: true }));
 app.use(
   express.urlencoded({
@@ -82,6 +80,12 @@ apiRouter.get("/health", (_request, response) => {
 });
 
 apiRouter.use("/auth", authRouter);
+apiRouter.use('/incident-ai',incidentAiRouter);
+apiRouter.use('/admin/incident-ai',incidentAiAdminRouter);
+apiRouter.use('/payments/paypal',paypalRouter);
+apiRouter.use('/vouchers',reviewVoucherRouter);
+apiRouter.use('/locations',locationRouter);
+apiRouter.use("/assignment",assignmentRouter);
 apiRouter.use("/service-requests", serviceRequestRouter);
 apiRouter.use("/catalog", catalogRouter);
 apiRouter.use("/admin/catalog", adminCatalogRouter);
@@ -97,6 +101,7 @@ apiRouter.use("/service-requests/:id/bookings", serviceRequestBookingRouter);
 apiRouter.use("/bookings", bookingRouter);
 apiRouter.use("/service-requests/:id/quotations", serviceRequestQuotationRouter);
 apiRouter.use("/quotations", quotationRouter);
+apiRouter.use('/admin/inspection-transfers',inspectionPaymentAdminRouter);
 apiRouter.use("/service-requests/:id/completion", completionRouter);
 apiRouter.use("/service-requests/:id/reviews", reviewRouter);
 

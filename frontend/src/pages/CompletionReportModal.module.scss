@@ -1,0 +1,17 @@
+.dialog {
+  :global(.ant-modal-container), :global(.ant-modal-content) { padding: 18px 16px 16px; border-radius: 16px; }
+  :global(.ant-modal-header) { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid #e2e8e4; }
+  :global(.ant-modal-title) { font-weight: 400; }
+  :global(.ant-modal-close) { color: #819087; }
+  :global(.ant-modal-footer) { padding-top: 18px; margin-top: 22px; border-top: 1px solid #e2e8e4; }
+}
+.heading { display: flex; align-items: center; gap: 11px; padding-right: 24px; h2 { margin: 0 0 3px; color: #263e30; font-size: 17px; line-height: 1.5; font-weight: 600; } p { margin: 0; color: #6c796f; font-size: 13px; line-height: 1.5; } }
+.icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 10px; background: #e7f1e9; color: #386f53; font-size: 23px; }
+.form { :global(.ant-form-item) { margin-bottom: 14px; } :global(.ant-form-item-label) { padding-bottom: 7px; } :global(.ant-form-item-label > label) { color: #647369 !important; font-size: 13px; font-weight: 500; } textarea { border-radius: 8px; font-size: 13px; line-height: 1.6; padding: 9px 12px; } }
+.warrantyRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 10px; background: #f2f7f3; }
+.warrantyTitle { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: #304c39; > span { color: #3e7858; font-size: 20px; } }
+.warrantyInput { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; :global(.ant-input-number) { width: 76px; border-radius: 24px; font-size: 13px; background: transparent; } :global(.ant-input-number-input) { height: 34px; } > span { font-size: 13px; color: #65736a; } }
+.notes { margin: 0 0 13px; summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #3b7355; font-size: 13px; cursor: pointer; padding: 2px 0; list-style: none; } summary::-webkit-details-marker { display: none; } summary small { margin-left: 6px; color: #7b857e; font-size: 12px; } summary > span:last-child { color: #738078; font-size: 10px; } &[open] summary > span:last-child { transform: rotate(180deg); } :global(.ant-form-item) { margin: 10px 0 0; } }
+.notice { display: flex; align-items: baseline; gap: 7px; margin: 0; color: #6e7a71; font-size: 12px; line-height: 1.6; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; :global(.ant-btn) { margin: 0 !important; width: 100%; height: auto; min-height: 43px; padding: 10px 8px; font-size: 13px; white-space: normal; border-radius: 8px; box-shadow: none; } :global(.ant-btn-primary) { font-weight: 600; } }
+@media(max-width:480px) { .heading h2 { font-size: 16px; } .heading p { font-size: 12px; } .warrantyRow { padding: 10px; gap: 8px; } .warrantyTitle { gap: 6px; font-size: 12px; } .warrantyInput :global(.ant-input-number) { width: 64px; } }

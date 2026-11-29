@@ -6,12 +6,13 @@ import {
 } from "../../config/auth-cookie.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../shared/errors/app-error.js";
-import type { LoginInput, RegisterCustomerInput } from "./auth.schema.js";
+import type { LoginInput, RegisterCustomerInput, RegisterTechnicianInput } from "./auth.schema.js";
 import {
   login,
   logout,
   refreshSession,
   registerCustomer,
+  registerTechnician,
 } from "./auth.service.js";
 
 function requestContext(request: Parameters<RequestHandler>[0]) {
@@ -27,6 +28,12 @@ function publicSession(session: Awaited<ReturnType<typeof login>>) {
 
 export const registerCustomerController: RequestHandler = async (request, response) => {
   const session = await registerCustomer(request.body as RegisterCustomerInput, requestContext(request));
+  response.cookie(env.AUTH_COOKIE_NAME, session.refreshToken, refreshTokenCookieOptions);
+  response.status(201).json({ success: true, data: publicSession(session) });
+};
+
+export const registerTechnicianController: RequestHandler = async (request, response) => {
+  const session = await registerTechnician(request.body as RegisterTechnicianInput, requestContext(request));
   response.cookie(env.AUTH_COOKIE_NAME, session.refreshToken, refreshTokenCookieOptions);
   response.status(201).json({ success: true, data: publicSession(session) });
 };

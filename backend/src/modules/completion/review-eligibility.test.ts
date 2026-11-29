@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assertReviewEligible} from './review-eligibility.js';
+const request={status:'CLOSED',assignedTechnicianUserId:1n,repairPaymentStatus:null,inspectionPaymentStatus:'PAID',repairDeclinedReason:'Không tiếp tục sửa chữa'};
+test('Paid inspection permits review',()=>assertReviewEligible(request));
+test('Waived inspection permits review',()=>assertReviewEligible({...request,inspectionPaymentStatus:'NOT_REQUIRED'}));
+test('Unpaid inspection rejected',()=>assert.throws(()=>assertReviewEligible({...request,inspectionPaymentStatus:'UNPAID'})));
+test('Request not closed rejected',()=>assert.throws(()=>assertReviewEligible({...request,status:'REPAIR_DECLINED'})));
+test('Unassigned request rejected',()=>assert.throws(()=>assertReviewEligible({...request,assignedTechnicianUserId:null})));
+test('Unrelated CLOSED request rejected',()=>assert.throws(()=>assertReviewEligible({...request,repairDeclinedReason:null})));
+test('Completed paid repair still supported',()=>assertReviewEligible({...request,status:'COMPLETED',repairPaymentStatus:'PAID'}));
+test('Unpaid repair still rejected',()=>assert.throws(()=>assertReviewEligible({...request,status:'COMPLETED',repairPaymentStatus:'UNPAID'})));
