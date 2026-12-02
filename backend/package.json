@@ -9,6 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test:password-recovery": "tsx --test src/modules/auth/password-recovery.test.ts",
+    "test:otp-recovery": "tsx --test src/modules/auth/otp-recovery.test.ts src/modules/auth/otp-readiness.test.ts",
     "security:audit": "npm audit --audit-level=high",
     "security:smoke": "tsx src/scripts/security-smoke.ts",
     "security:integration": "tsx src/scripts/security-integration.ts",

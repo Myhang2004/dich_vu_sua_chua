@@ -1,0 +1,2 @@
+# Preserve the exact checksum of the reviewed/applied OTP migration on Windows.
+backend/prisma/migrations/20261202090000_password_reset_otp/migration.sql text eol=lf

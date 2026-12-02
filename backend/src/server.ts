@@ -5,6 +5,13 @@ import {startAssignmentWorker,stopAssignmentWorker} from './modules/assignment/a
 import {assertPaymentDatabaseReady} from './modules/payment/payment-readiness.js';
 import {paypalWebhookEnabled} from './modules/payment/paypal-webhook-policy.js';
 import {sandboxPaymentTarget} from './modules/payment/sandbox-payment-policy.js';
+import {assertOtpDatabaseReady} from './modules/auth/otp-readiness.js';
+
+// No automatic migration or schema writes. Main OTP stays OFF by default.
+try { await assertOtpDatabaseReady(prisma, env); } catch (error) {
+  console.error('Chưa thể khởi động OTP cho bản chính', { code: error instanceof Error && /^OTP_[A-Z_]+$/.test(error.message) ? error.message : 'OTP_STARTUP_CHECK_FAILED' });
+  await prisma.$disconnect(); process.exit(1);
+}
 
 // No automatic migration. Feature OFF does not touch the new payment tables.
 try{await assertPaymentDatabaseReady(prisma,env);}catch(error){

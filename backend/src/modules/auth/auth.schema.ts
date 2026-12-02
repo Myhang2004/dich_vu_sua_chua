@@ -63,6 +63,19 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+export const forgotPasswordSchema = z.object({ email: normalizedEmailSchema });
+export const verifyOtpSchema = z.object({ email: normalizedEmailSchema, code: z.string().regex(/^\d{6}$/, 'Mã OTP phải gồm 6 chữ số') });
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(1024),
+  password: passwordSchema,
+  passwordConfirmation: z.string().max(128),
+}).refine(data => data.password === data.passwordConfirmation, {
+  path: ['passwordConfirmation'], message: 'Xác nhận mật khẩu không khớp',
+});
+export const resetOtpPasswordSchema = z.object({
+  resetToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: passwordSchema, passwordConfirmation: z.string().max(128),
+}).refine(data => data.password === data.passwordConfirmation, { path: ['passwordConfirmation'], message: 'Xác nhận mật khẩu không khớp' });
+
 export type RegisterCustomerInput = z.infer<typeof registerCustomerSchema>;
 export type RegisterTechnicianInput = z.infer<typeof registerTechnicianSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

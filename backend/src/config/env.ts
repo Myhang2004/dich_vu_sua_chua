@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 import {assertSandboxPolicy} from '../modules/payment/sandbox-payment-policy.js';
+import { assertOtpPolicy } from '../modules/auth/otp-test-policy.js';
 
 const booleanFromString = z
   .enum(["true", "false"])
@@ -69,6 +70,9 @@ const envSchema = z
     SMTP_PASSWORD: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(1).optional(),
     DISABLE_EMAIL: booleanFromString.default(false),
+    PASSWORD_RESET_OTP_TEST_ENABLED: booleanFromString.default(false),
+    // Separate local-main opt-in. Keep OFF until the reviewed OTP migration is applied.
+    PASSWORD_RESET_OTP_MAIN_ENABLED: booleanFromString.default(false),
     // Sandbox only. Live payments require a separate integration and configuration.
     PAYPAL_MODE: z.literal('sandbox').default('sandbox'),
     // Enable only AFTER the additive payment migration has been reviewed/applied.
@@ -99,6 +103,9 @@ const envSchema = z
     INSPECTION_BANK_HOLDER: z.string().trim().min(2).max(150).optional(),
   })
   .superRefine((value, context) => {
+    try { assertOtpPolicy(value); } catch {
+      context.addIssue({ code: 'custom', path: ['PASSWORD_RESET_OTP_MAIN_ENABLED'], message: 'Cấu hình OTP không hợp lệ: chỉ bật riêng bản test 3001/3308 hoặc bản chính nội bộ 3000/3306 đã được xác nhận.' });
+    }
     try{assertSandboxPolicy(value);}catch{context.addIssue({code:'custom',path:['PAYMENT_MAIN_SANDBOX_ENABLED'],message:'Cấu hình Sandbox không hợp lệ: cần nền tảng thanh toán, đúng database nội bộ và xác nhận riêng cho database chính.'});}
     if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {
       context.addIssue({

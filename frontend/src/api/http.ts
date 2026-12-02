@@ -13,7 +13,7 @@ http.interceptors.request.use((config) => { if (accessToken) config.headers.Auth
 interface RetryConfig extends InternalAxiosRequestConfig { _retried?: boolean }
 http.interceptors.response.use(undefined, async (error: AxiosError<ApiFailure>) => {
   const config = error.config as RetryConfig | undefined
-  const isAuthEndpoint = config?.url?.includes('/auth/login') || config?.url?.includes('/auth/register') || config?.url?.includes('/auth/refresh')
+  const isAuthEndpoint = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password', '/auth/otp/'].some(path => config?.url?.includes(path))
   if (error.response?.status !== 401 || !config || config._retried || isAuthEndpoint) return Promise.reject(error)
   config._retried = true
   try {

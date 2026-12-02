@@ -9,6 +9,27 @@ const escapeHtml = (value: string) => value.replace(/[&<>'"]/g, character => ({ 
 const formatDateTime = (date: Date) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }).format(date);
 
 export function assignmentEmailConfigured(): boolean { return Boolean(transporter && env.MAIL_FROM); }
+export async function sendPasswordOtpEmail(input: { email: string; name: string; code: string }): Promise<void> {
+  if (!transporter || !env.MAIL_FROM) throw new Error('SMTP chưa được cấu hình');
+  await transporter.sendMail({ from: env.MAIL_FROM, to: input.email, subject: '[FixLink] Mã xác minh đặt lại mật khẩu',
+    text: `Xin chào ${input.name},\nMã xác minh FixLink của bạn: ${input.code}\nMã có hiệu lực 5 phút, chỉ dùng một lần. Không chia sẻ mã với bất kỳ ai. Nếu không yêu cầu, hãy bỏ qua email này.`,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173d34"><h2>Đặt lại mật khẩu FixLink</h2><p>Xin chào ${escapeHtml(input.name)},</p><p>Mã xác minh của bạn:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${escapeHtml(input.code)}</p><p>Mã có hiệu lực <b>5 phút</b> và chỉ dùng một lần. Không chia sẻ mã với bất kỳ ai.</p><p>Nếu không yêu cầu, hãy bỏ qua email này.</p></div>`,
+  });
+}
+export async function sendPasswordResetEmail(input: { email: string; name: string; link: string }): Promise<void> {
+  if (!transporter || !env.MAIL_FROM) throw new Error('SMTP chưa được cấu hình');
+  await transporter.sendMail({ from: env.MAIL_FROM, to: input.email,
+    subject: '[FixLink] Đặt lại mật khẩu',
+    text: `Xin chào ${input.name},\nMở liên kết để đặt lại mật khẩu: ${input.link}\nLiên kết có hiệu lực 15 phút và chỉ dùng một lần. Nếu không yêu cầu, bạn có thể bỏ qua email này.`,
+    html: `<div style="font-family:Arial,sans-serif;color:#173d34;line-height:1.6"><h2>Đặt lại mật khẩu FixLink</h2><p>Xin chào ${escapeHtml(input.name)},</p><p><a href="${escapeHtml(input.link)}">Đặt mật khẩu mới</a></p><p>Liên kết có hiệu lực <b>15 phút</b> và chỉ dùng một lần.</p><p>Nếu không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này.</p></div>`,
+  });
+}
+export async function sendPasswordChangedEmail(input: { email: string; name: string }): Promise<void> {
+  if (!transporter || !env.MAIL_FROM) throw new Error('SMTP chưa được cấu hình');
+  await transporter.sendMail({ from: env.MAIL_FROM, to: input.email, subject: '[FixLink] Mật khẩu đã được thay đổi',
+    text: `Xin chào ${input.name},\nMật khẩu FixLink của bạn vừa được đặt lại. Các phiên đăng nhập trước đã bị vô hiệu hóa. Nếu bạn không thực hiện thao tác này, vui lòng liên hệ quản trị viên ngay.`,
+  });
+}
 export async function sendAssignmentEmail(input: {email:string;name:string;title:string;body:string;notificationId:string}):Promise<void> {
   if (!transporter || !env.MAIL_FROM) throw new Error('SMTP chưa được cấu hình');
   const link = `${env.WEB_APP_URL.replace(/\/$/, '')}/app`;

@@ -6,7 +6,9 @@
 .formActions .submit { min-width: 170px; }
 .locationHint { margin: -2px 0 12px; color: #75817e; font-size: 13px; line-height: 1.5; }
 .formMeta { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 24px; color: #687571; }
-.mutedLink { color: #176b52; cursor: not-allowed; opacity: .62; }
+.mutedLink { color: #176b52; font-weight: 600; }
+.mutedLink:hover { color: #114d3c; text-decoration: underline; }
+.recoveryNotice { margin-bottom: 22px; }
 .submit { height: 48px; margin-top: 4px; font-weight: 700; box-shadow: 0 8px 22px rgba(23,107,82,.18); }
 .switch { margin: 25px 0 0; text-align: center; color: #75817e; }
 .switch a { color: #176b52; font-weight: 700; }

@@ -16,7 +16,7 @@ export function LoginPage() {
     <Form<LoginInput> layout="vertical" requiredMark={false} onFinish={submit} size="large">
       <Form.Item label="Email" name="email" rules={[{ required: true, message: 'Vui lòng nhập email' }, { type: 'email', message: 'Email không hợp lệ' }]}><Input prefix={<MailOutlined />} placeholder="ban@example.com" autoComplete="email" /></Form.Item>
       <Form.Item label="Mật khẩu" name="password" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}><Input.Password prefix={<LockOutlined />} placeholder="Nhập mật khẩu" autoComplete="current-password" /></Form.Item>
-      <div className={styles.formMeta}><Checkbox>Ghi nhớ thiết bị</Checkbox><span className={styles.mutedLink}>Quên mật khẩu?</span></div>
+    <div className={styles.formMeta}><Checkbox>Ghi nhớ thiết bị</Checkbox><Link to="/forgot-password" className={styles.mutedLink}>Quên mật khẩu?</Link></div>
       <Button type="primary" htmlType="submit" loading={submitting} block className={styles.submit}>Đăng nhập</Button>
     </Form>
     <p className={styles.switch}>Chưa có tài khoản? <Link to="/register">Đăng ký miễn phí</Link></p>

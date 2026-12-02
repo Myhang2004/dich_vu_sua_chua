@@ -5,6 +5,7 @@ import {
   refreshTokenCookieOptions,
 } from "../../config/auth-cookie.js";
 import { env } from "../../config/env.js";
+import { passwordRecovery } from './password-recovery.service.js';
 import { AppError } from "../../shared/errors/app-error.js";
 import type { LoginInput, RegisterCustomerInput, RegisterTechnicianInput } from "./auth.schema.js";
 import {
@@ -64,4 +65,14 @@ export const logoutController: RequestHandler = async (request, response) => {
 
 export const meController: RequestHandler = (request, response) => {
   response.status(200).json({ success: true, data: { user: request.auth } });
+};
+
+export const forgotPasswordController: RequestHandler = (request, response) => {
+  const message = passwordRecovery.request(request.body.email as string);
+  response.set('Cache-Control', 'no-store').status(202).json({ success: true, data: { message } });
+};
+export const resetPasswordController: RequestHandler = async (request, response) => {
+  await passwordRecovery.reset(request.body.token as string, request.body.password as string, requestContext(request));
+  response.clearCookie(env.AUTH_COOKIE_NAME, clearRefreshTokenCookieOptions);
+  response.set('Cache-Control', 'no-store').status(200).json({ success: true, data: { message: 'Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.' } });
 };

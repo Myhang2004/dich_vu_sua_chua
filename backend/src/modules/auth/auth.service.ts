@@ -188,9 +188,15 @@ export async function login(input: LoginInput, context: RequestContext): Promise
   }
 
   return runSerializable(async (tx) => {
-    const updated = await tx.user.update({
-      where: { id: user.id },
+    // A password reset may finish while bcrypt is verifying the old password.
+    // Do not issue a fresh session from that stale verification.
+    const claimed = await tx.user.updateMany({
+      where: { id: user.id, status: 'ACTIVE', passwordHash: user.passwordHash, tokenVersion: user.tokenVersion },
       data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date(), lastLoginIp: context.ipAddress },
+    });
+    if (claimed.count !== 1) throw genericLoginError();
+    const updated = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
       select: { id: true, fullName: true, email: true, phone: true, role: true, tokenVersion: true },
     });
     await tx.securityAuditLog.create({

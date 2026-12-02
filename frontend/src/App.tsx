@@ -9,6 +9,8 @@ import { MatchingResultsPage } from './pages/MatchingResultsPage'
 import { BookingStatusPage } from './pages/BookingStatusPage'
 import { SubmittedRequestPage } from './pages/SubmittedRequestPage'
 import { LoginPage } from './pages/LoginPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordRecoveryPage'
+import { OtpRecoveryPage } from './pages/OtpRecoveryPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { TechnicianEntryPage } from './pages/TechnicianEntryPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
@@ -29,6 +31,8 @@ export default function App() {
   return <Routes>
     <Route path="/" element={<StartRoute />} />
     <Route path="/login" element={<LoginPage />} />
+    <Route path="/forgot-password" element={import.meta.env.VITE_PASSWORD_RESET_OTP_ENABLED === 'true' ? <OtpRecoveryPage /> : <ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/register" element={<RegisterPage />} />
     <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/payments/paypal/:id" element={<PaypalReturnPage/>}/></Route>
     <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}><Route path="/vouchers" element={<VoucherWallet/>}/></Route>

@@ -281,6 +281,7 @@ model User {
 
   addresses         CustomerAddress[]
   refreshTokens     RefreshToken[]
+  passwordResetChallenge PasswordResetChallenge?
   securityAuditLogs SecurityAuditLog[]
 
   technicianProfile      TechnicianProfile?            @relation("TechnicianUser")
@@ -301,6 +302,32 @@ model User {
   editedIncidentAiSettings IncidentAiSettings[]
   @@map("users")
   reviewVouchers ReviewVoucher[]
+}
+
+// OTP digests and reset grants are server-only. Never expose this model in API responses.
+// ASCII binary collations and CHECK constraints are maintained in the SQL migration;
+// Prisma schema cannot express those constraints.
+model PasswordResetChallenge {
+  id String @id @db.Char(36)
+  userId BigInt @unique(map: "password_reset_challenges_user_key") @map("user_id") @db.UnsignedBigInt
+  credentialVersion Int @map("credential_version") @db.UnsignedInt
+  emailFingerprint String @map("email_fingerprint") @db.Char(64)
+  otpDigest String @map("otp_digest") @db.Char(64)
+  otpExpiresAt DateTime @map("otp_expires_at") @db.DateTime(3)
+  lastSentAt DateTime @map("last_sent_at") @db.DateTime(3)
+  attemptWindowStartedAt DateTime @map("attempt_window_started_at") @db.DateTime(3)
+  failedAttempts Int @default(0) @map("failed_attempts") @db.UnsignedTinyInt
+  lockedUntil DateTime? @map("locked_until") @db.DateTime(3)
+  verifiedAt DateTime? @map("verified_at") @db.DateTime(3)
+  resetGrantDigest String? @unique(map: "password_reset_challenges_grant_key") @map("reset_grant_digest") @db.Char(64)
+  resetGrantExpiresAt DateTime? @map("reset_grant_expires_at") @db.DateTime(3)
+  consumedAt DateTime? @map("consumed_at") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.DateTime(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "password_reset_challenges_user_fk")
+
+  @@index([otpExpiresAt], map: "password_reset_challenges_expiry_idx")
+  @@map("password_reset_challenges")
 }
 
 model CustomerAddress {
