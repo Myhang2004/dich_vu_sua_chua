@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { assertOtpPolicy, type OtpPolicy } from './otp-test-policy.js';
+import { isApprovedMainDatabaseDirectory } from '../../shared/main-database-directory.js';
 
 export const OTP_MIGRATION_NAME = '20261202090000_password_reset_otp';
 // Exact bytes of the official SQL rehearsed on the isolated clone.
@@ -14,7 +15,7 @@ export async function assertOtpDatabaseReady(reader: Reader, config: OtpPolicy) 
   const [identity] = await reader.$queryRaw<Array<{ db: string; port: bigint; datadir: string; version: string; sqlMode: string }>>`SELECT DATABASE() AS db,@@port AS port,@@datadir AS datadir,VERSION() AS version,@@SESSION.sql_mode AS sqlMode`;
   if (!identity) throw Error('OTP_MAIN_IDENTITY_MISMATCH');
   if (identity.db !== 'dich_vu_sua_chua' || Number(identity.port) !== 3306 ||
-      identity.datadir.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase() !== 'c:/xampp/mysql/data' ||
+      !isApprovedMainDatabaseDirectory(identity.datadir) ||
       !identity.version.startsWith('10.4.32-MariaDB')) fail('OTP_MAIN_IDENTITY_MISMATCH');
   if (!identity.sqlMode.split(',').some(mode => ['STRICT_TRANS_TABLES', 'STRICT_ALL_TABLES'].includes(mode))) fail('OTP_STRICT_SESSION_REQUIRED');
   await assertOtpSchemaReady(reader, 'dich_vu_sua_chua');

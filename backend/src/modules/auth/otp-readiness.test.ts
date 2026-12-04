@@ -56,6 +56,14 @@ test('Official OTP migration checksum remains the exact rehearsed artifact', () 
 test('Main startup accepts the complete reviewed schema using read-only queries', async () => {
   const db = reader(); assert.deepEqual(await assertOtpDatabaseReady(db, config), { mainEnabled: true, migrationVerified: true }); assert.equal(db.queries, 7);
 });
+test('OTP accepts the approved recovered directory and still refuses test/recovery targets', async () => {
+  const rows = fixture(); Object.assign(rows[0]![0]!, { datadir: 'D:\\FixLinkData\\mariadb-main\\data\\' });
+  assert.deepEqual(await assertOtpDatabaseReady(reader(rows), config), { mainEnabled: true, migrationVerified: true });
+  for (const change of [{ datadir: 'D:/DATN/.cache/mysql-clean-recovery/clean-2eb48593765e/data' }, { datadir: 'D:/FixLinkData/mariadb-main/data/../other' }, { datadir: 'D:/FixLinkData/mariadb-main/data', port: 3311n }]) {
+    const invalid = fixture(); Object.assign(invalid[0]![0]!, change);
+    await assert.rejects(assertOtpDatabaseReady(reader(invalid), config), /OTP_MAIN_IDENTITY_MISMATCH/);
+  }
+});
 
 test('Startup rejects wrong database identity or datadir before reading OTP metadata', async () => {
   for (const changes of [{ port: 3308n }, { db: 'fixlink_payment_test' }, { datadir: 'D:/other/data' }, { version: '10.5.26-MariaDB' }]) {

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../api/http'
 import { AuthShell } from '../components/auth/AuthShell'
+import { GoogleSignIn } from '../components/auth/GoogleSignIn'
 import { useAuth } from '../features/auth/useAuth'
 import type { LoginInput } from '../features/auth/auth.api'
 import styles from './AuthPages.module.scss'
@@ -19,6 +20,7 @@ export function LoginPage() {
     <div className={styles.formMeta}><Checkbox>Ghi nhớ thiết bị</Checkbox><Link to="/forgot-password" className={styles.mutedLink}>Quên mật khẩu?</Link></div>
       <Button type="primary" htmlType="submit" loading={submitting} block className={styles.submit}>Đăng nhập</Button>
     </Form>
+    <GoogleSignIn disabled={submitting} />
     <p className={styles.switch}>Chưa có tài khoản? <Link to="/register">Đăng ký miễn phí</Link></p>
   </AuthShell>
 }

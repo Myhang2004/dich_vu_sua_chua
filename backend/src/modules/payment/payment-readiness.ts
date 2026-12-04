@@ -1,6 +1,7 @@
 import type {Prisma} from '../../generated/prisma/client.js';
 import {AppError} from '../../shared/errors/app-error.js';
 import {assertSandboxPolicy,sandboxPaymentTarget,type SandboxPolicy} from './sandbox-payment-policy.js';
+import {isApprovedMainDatabaseDirectory} from '../../shared/main-database-directory.js';
 export const PAYMENT_MIGRATION_CHECKSUMS={
   '20261116090000_payment_foundation':'75cf0e586f711b3975c0f522bfab29f4886ab587e2c85ab6000926d836ac5b69',
   '20261116160000_review_voucher':'cc6c4a3179b0c3455e52c94d60baeec937a7dd14e1c710eda450772430a498c7',
@@ -16,7 +17,8 @@ export async function assertPaymentDatabaseReady(reader:Reader,config:SandboxPol
   const [identity]=await reader.$queryRaw<Array<{db:string;port:bigint;datadir:string;version:string;sqlMode:string}>>`SELECT DATABASE() AS db,@@port AS port,@@datadir AS datadir,VERSION() AS version,@@SESSION.sql_mode AS sqlMode`;
   const expected=target==='MAIN_3306'?{db:'dich_vu_sua_chua',port:3306,dir:'c:/xampp/mysql/data'}:{db:'fixlink_payment_test',port:3308,dir:'d:/datn/.cache/mariadb-payment-3308/data'};
   if(!identity)return fail('PAYMENT_DATABASE_IDENTITY_MISMATCH');
-  if(identity.db!==expected.db||Number(identity.port)!==expected.port||identity.datadir.replaceAll('\\','/').replace(/\/+$/,'').toLowerCase()!==expected.dir||!identity.version.startsWith('10.4.32-MariaDB'))fail('PAYMENT_DATABASE_IDENTITY_MISMATCH');
+  const directoryMatches=target==='MAIN_3306'?isApprovedMainDatabaseDirectory(identity.datadir):identity.datadir.replaceAll('\\','/').replace(/\/+$/,'').toLowerCase()===expected.dir;
+  if(identity.db!==expected.db||Number(identity.port)!==expected.port||!directoryMatches||!identity.version.startsWith('10.4.32-MariaDB'))fail('PAYMENT_DATABASE_IDENTITY_MISMATCH');
   if(!identity.sqlMode.split(',').some(mode=>['STRICT_TRANS_TABLES','STRICT_ALL_TABLES'].includes(mode)))fail('PAYMENT_STRICT_SESSION_REQUIRED');
   const migrations=await reader.$queryRaw<Array<{migration_name:string;checksum:string;finished_at:Date|null;rolled_back_at:Date|null;applied_steps_count:number}>>`SELECT migration_name,checksum,finished_at,rolled_back_at,applied_steps_count FROM _prisma_migrations WHERE migration_name IN ('20261116090000_payment_foundation','20261116160000_review_voucher')`;
   // Voucher migration is required only if voucher issuance/checkout is enabled.

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { googleAuthRouter } from './google-auth.runtime.js';
 import { env } from '../../config/env.js';
 import { otpRecovery } from './otp-recovery.service.js';
 import { otpRecoveryEnabled } from './otp-test-policy.js';
@@ -23,6 +24,7 @@ import {
 import { loginSchema, registerCustomerSchema, registerTechnicianSchema, forgotPasswordSchema, resetPasswordSchema } from "./auth.schema.js";
 
 export const authRouter = Router();
+authRouter.use('/google', googleAuthRouter);
 
 if (otpRecoveryEnabled(env)) {
   authRouter.post('/otp/request', recoveryRateLimiter, validateBody(forgotPasswordSchema), (req, res) => {

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "dev:main-otp": "vite --config vite.otp-main.config.ts",
+    "dev:google-test": "vite --config vite.google-test.config.ts",
+    "dev:google-main": "vite --config vite.google-main.config.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { z } from "zod";
 import {assertSandboxPolicy} from '../modules/payment/sandbox-payment-policy.js';
 import { assertOtpPolicy } from '../modules/auth/otp-test-policy.js';
+import { assertGoogleTestConfig } from '../modules/auth/google-auth-policy.js';
 
 const booleanFromString = z
   .enum(["true", "false"])
@@ -73,6 +74,9 @@ const envSchema = z
     PASSWORD_RESET_OTP_TEST_ENABLED: booleanFromString.default(false),
     // Separate local-main opt-in. Keep OFF until the reviewed OTP migration is applied.
     PASSWORD_RESET_OTP_MAIN_ENABLED: booleanFromString.default(false),
+    GOOGLE_AUTH_TEST_ENABLED: booleanFromString.default(false),
+    GOOGLE_AUTH_MAIN_ENABLED: booleanFromString.default(false),
+    GOOGLE_AUTH_CLIENT_ID: z.string().trim().default(''),
     // Sandbox only. Live payments require a separate integration and configuration.
     PAYPAL_MODE: z.literal('sandbox').default('sandbox'),
     // Enable only AFTER the additive payment migration has been reviewed/applied.
@@ -103,6 +107,15 @@ const envSchema = z
     INSPECTION_BANK_HOLDER: z.string().trim().min(2).max(150).optional(),
   })
   .superRefine((value, context) => {
+    try {
+      if (value.GOOGLE_AUTH_TEST_ENABLED && value.GOOGLE_AUTH_MAIN_ENABLED) throw Error('GOOGLE_MODES_CONFLICT');
+      assertGoogleTestConfig({ enabled: value.GOOGLE_AUTH_TEST_ENABLED || value.GOOGLE_AUTH_MAIN_ENABLED,
+        mainEnabled: value.GOOGLE_AUTH_MAIN_ENABLED, clientId: value.GOOGLE_AUTH_CLIENT_ID,
+        nodeEnv: value.NODE_ENV, host: value.APP_HOST, port: value.PORT,
+        databaseUrl: value.DATABASE_URL, frontendOrigin: value.WEB_APP_URL });
+    } catch {
+      context.addIssue({ code: 'custom', path: ['GOOGLE_AUTH_MAIN_ENABLED'], message: 'Google cần bật riêng bản test 3001/3308/5174 hoặc bản chính nội bộ 3000/3306/5173; không bật đồng thời hai chế độ.' });
+    }
     try { assertOtpPolicy(value); } catch {
       context.addIssue({ code: 'custom', path: ['PASSWORD_RESET_OTP_MAIN_ENABLED'], message: 'Cấu hình OTP không hợp lệ: chỉ bật riêng bản test 3001/3308 hoặc bản chính nội bộ 3000/3306 đã được xác nhận.' });
     }

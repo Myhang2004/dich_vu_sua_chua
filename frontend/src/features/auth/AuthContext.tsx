@@ -13,6 +13,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expired = () => setUser(null); window.addEventListener('auth:expired', expired)
     return () => { active = false; window.removeEventListener('auth:expired', expired) }
   }, [applySession])
-  const value = useMemo<AuthContextValue>(() => ({ user, initializing, signIn: async (input) => { const session = await authApi.login(input); applySession(session); return session.user }, signUp: async (input) => applySession(await authApi.register(input)), signOut: async () => { try { await authApi.logout() } finally { setAccessToken(null); setUser(null) } } }), [user, initializing, applySession])
+  const value = useMemo<AuthContextValue>(() => ({ user, initializing, signIn: async (input) => { const session = await authApi.login(input); applySession(session); return session.user }, signUp: async (input) => applySession(await authApi.register(input)), completeExternalSignIn: applySession, signOut: async () => { try { await authApi.logout() } finally { setAccessToken(null); setUser(null) } } }), [user, initializing, applySession])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -1,0 +1,61 @@
+FIXLINK - ĐĂNG NHẬP GOOGLE
+
+1. Phạm vi
+Google dùng cho khách hàng, trên cả trang đăng nhập và đăng ký.
+Gmail mới hợp lệ: tạo tài khoản CUSTOMER. Tài khoản đã liên kết: đăng nhập lại.
+Email trùng tài khoản FixLink chưa liên kết: nhập mật khẩu FixLink và đồng ý
+liên kết; không tự gộp tài khoản theo email. ADMIN/KTV vẫn dùng mật khẩu.
+
+2. Cấu hình
+Tạo OAuth Web Client trong Google Cloud, thêm Authorized JavaScript origins:
+  Bản chính: http://localhost:5173 và http://127.0.0.1:5173
+  Bản test: http://localhost:5174 và http://127.0.0.1:5174
+Backend cần GOOGLE_AUTH_CLIENT_ID (mã công khai, không phải Client Secret).
+Hai cờ GOOGLE_AUTH_MAIN_ENABLED và GOOGLE_AUTH_TEST_ENABLED mặc định false,
+không được bật đồng thời. Không cần Client Secret trong frontend hoặc backend.
+
+3. Database
+Schema bổ sung: backend/prisma/drafts/google-auth.sql.
+Hai bảng google_identities và google_auth_challenges. Không sửa dữ liệu users.
+Đây là SQL áp dụng có kiểm soát, chưa đăng ký thành Prisma migration.
+Không chạy SQL tự động khi khởi động. Máy khác cần backup, rà soát schema và
+diễn tập trước khi người quản trị cho phép áp dụng đúng database.
+Bản chính local hiện được giới hạn 127.0.0.1:3306/dich_vu_sua_chua,
+MariaDB 10.4.32 và datadir D:/FixLinkData/mariadb-main/data.
+Bản test: 127.0.0.1:3308/fixlink_payment_test, backend 3001, frontend 5174.
+
+4. Chạy trên máy phát triển hiện tại (D:/DATN)
+XAMPP: Start MySQL bằng service chính đã cấu hình; Start Apache nếu cần phpMyAdmin.
+Backend:
+  & "D:\DATN\scripts\run-fixlink-main.ps1" -GoogleLogin -CheckOnly
+  & "D:\DATN\scripts\run-fixlink-main.ps1" -GoogleLogin
+Frontend (thư mục frontend):
+  npm run dev:google-main
+Truy cập đúng http://localhost:5173 (origin mặc định của helper backend).
+Helper sử dụng runtime-password.dpapi và api-key.dpapi riêng của Windows user,
+không có trên GitHub; máy khác phải tự cấu hình thông tin đăng nhập an toàn.
+Không sao chép khóa DPAPI hoặc mật khẩu vào Git. Có thể dùng cấu hình backend
+riêng theo backend/.env.example; không dùng đồng thời hai backend trên cổng 3000.
+Không có -GoogleLogin thì helper giữ Google OFF. Google OFF không truy vấn bảng Google.
+Chạy bằng npm run dev thông thường không tự bật cấu hình Google của helper.
+
+5. Kiểm thử
+Backend:
+  npm run test:google-auth
+  npm run typecheck
+Frontend:
+  npm run build
+Unit/API test dùng dữ liệu giả lập và chữ ký RSA tổng hợp, không gọi Google
+hoặc kết nối database thật. Integration riêng 3308: scripts/run-google-test.ps1
+(mặc định integration; SMTP và Google được giả lập, không chạy migration).
+Kiểm thử Google thật: tài khoản mới, liên kết tài khoản cũ, đăng nhập lại,
+hủy cửa sổ Google, đăng nhập bằng mật khẩu sau khi hủy.
+
+6. Bảo mật và giới hạn
+Backend xác minh chữ ký ID token qua Google SDK, audience, issuer, nonce,
+thời hạn, email đã xác minh và ràng buộc trình duyệt qua cookie HttpOnly.
+Phiên xác minh có hiệu lực 5 phút, chỉ dùng một lần; có giới hạn tốc độ và
+ràng buộc UNIQUE để chống liên kết trùng. Không lưu Google ID token.
+Chỉ hỗ trợ môi trường local đã được kiểm tra, chưa phải cấu hình production.
+Không tự động bật billing, thay đổi AI/PayPal hoặc cập nhật database khi chạy.
+Không đưa .env, backup SQL, uploads, file DPAPI hoặc dữ liệu khách hàng lên GitHub.

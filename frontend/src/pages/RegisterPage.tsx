@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { apiErrorMessage } from '../api/http'
 import { AuthShell } from '../components/auth/AuthShell'
+import { GoogleSignIn } from '../components/auth/GoogleSignIn'
 import { LocationPicker } from '../components/map/LocationPicker'
 import { cityOptions, daNangDistricts } from '../data/da-nang-locations'
 import { DA_NANG_LOCATION_ERROR, isWithinDaNang } from '../data/da-nang-location-bounds'
@@ -46,6 +47,6 @@ export function RegisterPage(){
     <LocationPicker latitude={latitude} longitude={longitude} address={address} onChange={setPosition} onLocate={locate}/>{latitude===undefined&&<p className={styles.locationError}>Hãy chọn một điểm trên bản đồ hoặc sử dụng vị trí hiện tại.</p>}
    </>}
    <div className={styles.formActions}>{accountType==='TECHNICIAN'&&step===1&&<Button icon={<ArrowLeftOutlined/>} onClick={()=>setStep(0)}>Quay lại</Button>}<Button type="primary" htmlType="submit" loading={submitting} className={styles.submit}>{accountType==='CUSTOMER'?'Tạo tài khoản':step===0?'Tiếp tục':'Gửi hồ sơ đăng ký KTV'}</Button></div>
-  </Form><p className={styles.switch}>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
+  </Form>{accountType==='CUSTOMER'&&<GoogleSignIn disabled={submitting}/>}<p className={styles.switch}>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
  </AuthShell>
 }

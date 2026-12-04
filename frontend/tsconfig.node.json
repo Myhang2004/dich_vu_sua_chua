@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vite.otp-main.config.ts"]
+  "include": ["vite.config.ts", "vite.otp-main.config.ts", "vite.google-main.config.ts"]
 }

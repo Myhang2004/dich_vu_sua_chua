@@ -55,7 +55,7 @@ async function runSerializable<T>(
 
   throw new Error("Unreachable transaction state");
 }
-async function createSession(
+export async function createSession(
   tx: Prisma.TransactionClient,
   user: { id: bigint; fullName: string; email: string; phone: string | null; role: "CUSTOMER" | "TECHNICIAN" | "ADMIN"; tokenVersion: number },
   context: RequestContext,

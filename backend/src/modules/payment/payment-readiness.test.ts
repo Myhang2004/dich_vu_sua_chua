@@ -14,6 +14,14 @@ test('Wrong main opt-in fails before any query',async()=>await assert.rejects(as
 test('Ready main DB requires expected schema and strict session',async()=>{const r=reader([[identity],history(),tables(),indexes()]);assert.deepEqual(await assertPaymentDatabaseReady(r.client,config),{enabled:true,target:'MAIN_3306',tablesVerified:5});assert.equal(r.count(),4);});
 test('A 3308 connection cannot masquerade as main',async()=>{const r=reader([[{...identity,port:3308n}]]);await assert.rejects(assertPaymentDatabaseReady(r.client,config));});
 test('Wrong datadir is refused',async()=>{const r=reader([[{...identity,datadir:'D:/unknown/'}]]);await assert.rejects(assertPaymentDatabaseReady(r.client,config));});
+test('Recovered main directory is accepted only with the same main identity',async()=>{
+ const r=reader([[{...identity,datadir:'D:\\FixLinkData\\mariadb-main\\data\\'}],history(),tables(),indexes()]);
+ assert.equal((await assertPaymentDatabaseReady(r.client,config)).target,'MAIN_3306');
+ for(const datadir of ['D:/DATN/.cache/mysql-clean-recovery/clean-2eb48593765e/data','D:/FixLinkData/mariadb-main/data/../other','D:/FixLinkData/mariadb-main/data-copy']){
+  await assert.rejects(assertPaymentDatabaseReady(reader([[{...identity,datadir}]]).client,config));
+ }
+ await assert.rejects(assertPaymentDatabaseReady(reader([[{...identity,datadir:'D:/FixLinkData/mariadb-main/data',port:3311n}]]).client,config));
+});
 test('Nonstrict session is refused',async()=>{const r=reader([[{...identity,sqlMode:'NO_ENGINE_SUBSTITUTION'}]]);await assert.rejects(assertPaymentDatabaseReady(r.client,config));});
 test('Missing migration refuses activation',async()=>{const r=reader([[identity],[]]);await assert.rejects(assertPaymentDatabaseReady(r.client,config));});
 test('Changed checksum refuses activation',async()=>{const h=history();h[0]!.checksum='changed';const r=reader([[identity],h]);await assert.rejects(assertPaymentDatabaseReady(r.client,config));});

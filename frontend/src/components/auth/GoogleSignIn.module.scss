@@ -1,0 +1,7 @@
+.content { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; color: #344e45; line-height: 1.6; }
+.content p { margin: 0; }
+.hint { margin: 10px 0 0; color: #596e65; font-size: 13px; text-align: center; line-height: 1.6; }
+.googleButton { justify-content: center; min-height: 44px; width: 100%; }
+.progress { padding: 20px 0; text-align: center; }
+.progress p { margin-top: 14px; }
+@media (max-width: 480px) { .content { gap: 12px; } }
