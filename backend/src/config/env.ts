@@ -26,6 +26,7 @@ const envSchema = z
       .transform((value) => value.split(",").map((origin) => origin.trim()))
       .pipe(z.array(z.string().url()).min(1)),
     TRUST_PROXY: booleanFromString.default(false),
+    TECHNICIAN_VETTING_MAIN_ENABLED: booleanFromString.default(false),
     REQUEST_BODY_LIMIT: z.string().regex(/^\d+(kb|mb)$/i).default("100kb"),
     SERVER_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(30000),
     SERVER_HEADERS_TIMEOUT_MS: z.coerce.number().int().min(1000).default(35000),

@@ -1,0 +1,44 @@
+ÁP DỤNG SCHEMA XÉT DUYỆT KTV LÊN BẢN CHÍNH
+
+Trạng thái cập nhật: người dùng đã chạy helper MAIN thành công. Báo cáo xác minh 41 bảng, dữ liệu hồ sơ cũ và bảng khác không đổi, sáu cột mới đều NULL; chức năng chưa bật trong tiến trình backend.
+
+Điều kiện đã đạt
+- Backup main đã phục hồi và đối chiếu 41 bảng trên clone 3308.
+- Diễn tập schema: 10/10; API trên clone dữ liệu main: 10/10.
+- Helper --plan-only xác minh hash backup, SQL và các báo cáo mà không kết nối database.
+
+Phạm vi
+- scripts/run-technician-vetting-main-schema.ps1 nhận xác nhận APPLY_VETTING_SCHEMA và mật khẩu root MAIN 3306 qua lời nhắc ẩn.
+- Chỉ kết nối dich_vu_sua_chua, 127.0.0.1:3306, datadir D:/FixLinkData/mariadb-main/data, MariaDB 10.4.32.
+- Thêm đúng sáu cột nullable và CHECK đã diễn tập vào technician_profiles, không tạo bảng mới, không cập nhật hồ sơ cũ.
+- Không đọc/sửa .env; không seed, reset, chạy Prisma migration, gửi email hoặc gọi API ngoài.
+- Không kết nối các môi trường test. Route xét duyệt bản chính vẫn chưa bật sau bước này.
+
+Trước khi thực hiện
+- Cần người dùng xác nhận riêng thao tác schema trên MAIN.
+- Dừng backend 3000/3001 và đóng các phiên SQL/phpMyAdmin đang dùng database FixLink; giữ MariaDB chạy.
+- Helper so sánh toàn bộ baseline với backup đã kiểm chứng. Nếu main đã thay đổi, dừng để tạo backup/clone kiểm chứng mới, không bỏ chốt an toàn.
+
+Kiểm chứng sau ALTER
+- Đối chiếu cột cũ, index và khóa ngoại; hash dữ liệu các cột hồ sơ cũ; sáu cột mới đều NULL.
+- So sánh cấu trúc mới với clone đã kiểm thử (chỉ bỏ qua giá trị sequence khi so sánh).
+- Đối chiếu cấu trúc, số dòng và checksum các bảng khác, kể cả lịch sử migration hiện có.
+- Lưu audit riêng trong .cache; marker lần thực hiện được giữ lại để không chạy lại mù quáng.
+
+Rủi ro và hoàn tác
+- ALTER TABLE có thể khóa bảng và tự commit; không thể dùng transaction để rollback DDL.
+- Nếu thất bại: không chạy lại, không DROP cột, không reset, không sửa tự động. Giữ backend dừng để đọc audit và kiểm tra trạng thái thực tế.
+- Nếu schema đã thêm nhưng chưa bật chức năng, các trường nullable cho phép giữ schema và tiếp tục code cũ sau khi kiểm chứng; đây là hướng ưu tiên hơn xóa cột.
+- Nếu cần phục hồi SQL: phục hồi vào instance/datadir độc lập trước, đối chiếu rồi xin phép chuyển đổi. Không ghi đè database hiện tại tự động và không dùng backup cũ để đè dữ liệu phát sinh mới.
+- Chỉ xem xét gắn API/giao diện chính sau báo cáo schema đạt. Cần bảo vệ route duyệt cũ và chỉnh sửa kỹ năng để không bỏ qua phiên bản/minh chứng.
+
+Tích hợp source sau schema
+- Thêm TECHNICIAN_VETTING_MAIN_ENABLED mặc định false; helper run-fixlink-main.ps1 có tham số -TechnicianVetting. Không sửa .env.
+- Chỉ cho MAIN development, backend loopback 3000, database dich_vu_sua_chua:3306 đúng datadir mới. CheckOnly kiểm tra schema và kết nối bằng truy vấn đọc; không tự thêm/sửa dữ liệu.
+- Route /technician-vetting/capabilities có xác thực giúp frontend biết tính năng đã bật. OFF không tạo service hoặc truy vấn sáu cột mới.
+- KTV chưa duyệt vào panel bổ sung hồ sơ. KTV đã duyệt giữ dashboard và công việc hiện tại. Admin mở chi tiết KTV để xem ảnh riêng tư và xét duyệt theo phiên bản.
+- Khi ON, route duyệt cũ, thay kỹ năng cũ và sửa bio/kinh nghiệm cũ bị chặn; vị trí/bán kính/trạng thái làm việc vẫn dùng kiểm tra nghiệp vụ cũ. Không thay đổi lịch, Matching hoặc thanh toán.
+- Ảnh minh chứng và chân dung đang giới hạn chủ hồ sơ/Admin; chưa mở endpoint ảnh công khai cho khách.
+- Kiểm tra offline: 21/21 test xét duyệt đạt; TypeScript backend/frontend, frontend build và cú pháp helper đạt. Có cảnh báo bundle lớn, không phải lỗi build.
+- Chưa kiểm chứng thao tác giao diện main sau lần tích hợp này. Chưa khởi động backend hoặc gọi SQL main trong bước sửa source.
+- Bước người dùng kế tiếp: dừng backend cũ, chạy run-fixlink-main.ps1 -GoogleLogin -TechnicianVetting -CheckOnly; chỉ sau kết quả READ_ONLY_STARTUP_CHECK_COMPLETE mới khởi động để kiểm thử thủ công.

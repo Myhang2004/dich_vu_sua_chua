@@ -30,7 +30,7 @@ function BankContent({requestId,viewer,onPaid,onStateChange,paypalInspection=fal
   const selectedMethod=pending?'bank':paypalHeld?'paypal':method==='paypal'&&!paypal?.enabled?'cash':method
   const confirm=()=>modal.confirm({title:'Xác nhận đã nhận đủ tiền vào tài khoản hệ thống?',content:'Chỉ xác nhận sau khi kiểm tra giao dịch thực tế trong ngân hàng. Khoản thanh toán sẽ được ghi nhận và không thu thêm tiền mặt.',okText:'Xác nhận đã nhận tiền',cancelText:'Kiểm tra lại',onOk:()=>act({action:'CONFIRM',reportVersion:row?.reportVersion,note,transactionId,receivedAmount:received,confirmed:true})})
   return <section className={compact?styles.compactPayment:styles.payment}>
-    {viewer==='customer'&&<VoucherCheckout compact={compact} fallbackAmount={state.amount??undefined} requestId={requestId} onChange={()=>{setCheckoutRevision(n=>n+1);void refresh()}}/>}
+    {viewer==='customer'&&<VoucherCheckout amountLabel={paypalInspection?'Phí kiểm tra':'Chi phí dịch vụ'} compact={compact} fallbackAmount={state.amount??undefined} requestId={requestId} onChange={()=>{setCheckoutRevision(n=>n+1);void refresh()}}/>}
     {error&&<Alert type="error" showIcon message={error} action={<Button size="small" onClick={()=>void refresh()}>Tải lại</Button>}/>}
     {paid?<Alert type="success" showIcon message="Đã thanh toán" description={state.method==='PAYPAL_SANDBOX'?'Đã thanh toán PayPal Sandbox (không phải tiền thật).':state.method==='BANK_TRANSFER'?`Admin đã đối chiếu và xác nhận chuyển khoản. ${row?.transactionId??''}`:'Đã thanh toán tiền mặt.'}/>:<>
       {viewer==='customer'&&!pending&&<><h3>Phương thức thanh toán</h3><Radio.Group className={styles.methods} value={selectedMethod} disabled={busy} onChange={e=>setMethod(e.target.value)} options={[...(paypal?.enabled?[{value:'paypal',label:compact?<span className={styles.methodContent}><span><CreditCardOutlined/>{selectedMethod==='paypal'&&<CheckCircleOutlined/>}</span><strong>PayPal Sandbox</strong><small>Thanh toán thử trực tuyến</small></span>:'PayPal Sandbox · Thử nghiệm'}]:[]),{value:'cash',label:compact?<span className={styles.methodContent}><span><BankOutlined/>{selectedMethod==='cash'&&<CheckCircleOutlined/>}</span><strong>Tiền mặt</strong><small>Thanh toán cho KTV</small></span>:'Tiền mặt cho KTV',disabled:paypalHeld}]} optionType="button" buttonStyle="solid"/></>}
@@ -45,6 +45,7 @@ function BankContent({requestId,viewer,onPaid,onStateChange,paypalInspection=fal
         </>:<Alert type="info" message={row.status==='REJECTED'?'Đã yêu cầu khách kiểm tra lại giao dịch':'Khách chưa báo chuyển khoản'} description={row.reviewNote}/>}
       </>:<Alert style={{marginTop:14}} type="info" message="Chưa có khoản chuyển khoản để đối chiếu"/>}
     </>}
+    {compact&&viewer==='customer'&&!paid&&selectedMethod==='cash'&&<Button className={styles.cashRefresh} block type="primary" disabled={busy} onClick={()=>void refresh()}>Kiểm tra xác nhận thu tiền từ KTV</Button>}
     {!(viewer==='customer'&&(paypalInspection||paypalRepair))&&<Button style={{marginTop:14}} disabled={busy} onClick={()=>void refresh()}>Cập nhật thanh toán</Button>}
   </section>
 }

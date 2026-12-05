@@ -1,0 +1,43 @@
+FIXLINK - GOOGLE LOGIN: NỀN TẢNG VÀ ĐỀ XUẤT DATABASE TEST
+Ngày 03/12/2026
+
+1. Phạm vi đã thực hiện
+Đọc lại schema User, luồng cấp session và OTP hiện có. Bổ sung module quy tắc thuần, chưa import vào server hoặc route; chưa đọc .env, chưa kết nối database, chưa cài thư viện mới hoặc chạy SQL.
+Client ID được người dùng cung cấp và ảnh Authorized JavaScript origins có localhost/127.0.0.1 trên 5174. Chưa kiểm chứng đăng nhập Google thực tế.
+
+2. Các file mới
+backend/src/modules/auth/google-auth-policy.ts
+backend/src/modules/auth/google-auth-policy.test.ts
+backend/prisma/drafts/google-auth.sql
+
+Module kiểm tra cấu hình test 3001/5174/3308, ràng buộc trình duyệt bằng secret ngẫu nhiên và nonce, hạn challenge 5 phút, kiểm tra Origin chính xác, quy tắc claims sau xác minh chữ ký, phân biệt tài khoản mới/trùng email/đã liên kết. Không dùng email để thay thế định danh Google sub.
+validateVerifiedGoogleClaims KHÔNG xác minh chữ ký JWT. Giai đoạn API bắt buộc gọi Google Auth Library verifyIdToken trước khi gọi hàm này. Dữ liệu mẫu trong unit test chỉ kiểm tra quy tắc, không phải bằng chứng Google thật đã đăng nhập.
+Không tự liên kết tài khoản trùng email, không cấp vai trò ADMIN/TECHNICIAN qua Google. Tài khoản bị khóa hoặc không ACTIVE bị từ chối. Email bên thứ ba không có hd phải xác minh bổ sung; giai đoạn đầu có thể thông báo chưa hỗ trợ thay vì tự tin email_verified.
+
+3. SQL dự kiến, CHƯA ÁP DỤNG
+google_identities: id, user_id, google_subject, created_at, last_login_at. UNIQUE user_id và google_subject; subject ASCII/case-sensitive. FK users.id, ON DELETE RESTRICT. Mỗi user chỉ liên kết một Google; một Google chỉ liên kết một user.
+google_auth_challenges: id, browser_digest, nonce_digest, purpose LOGIN/LINK, google_subject, link_user_id, credential_version, failed_attempts, expires_at, consumed_at, created_at. Hai digest UNIQUE; index expires_at và link_user_id; FK users.id; CHECK số lần sai <=5, đủ thông tin LINK và thời hạn hợp lệ.
+Không lưu ID token, access token Google, Client Secret hoặc secret trình duyệt dạng gốc. Bảng này khác hoàn toàn password_reset_challenges. Không ALTER users/passwordHash, không backfill tài khoản cũ.
+SQL mới ở prisma/drafts, không đặt vào migrations và không được chạy migrate deploy để áp dụng bản nháp. Schema Prisma chính vẫn nguyên trạng. Trước khi áp dụng cần chốt thiết kế, backup test và kiểm chứng phục hồi, kiểm tra đúng port3308/database/datadir, rồi thử constraints và transaction trên test.
+
+4. Phần API cần làm sau khi cấu trúc được kiểm tra
+POST /api/v1/auth/google/challenge: giới hạn tần suất, tạo challenge LOGIN, cookie HttpOnly SameSite và nonce cho GIS, Cache-Control no-store. Origin phải đúng frontend test. Hạn chế số challenge và dọn bản hết hạn theo đợt.
+POST /api/v1/auth/google/login: nhận credential và challengeId; kiểm tra cookie/Origin/expiry; verifyIdToken ngoài transaction bằng Google Auth Library với audience cố định; kiểm tra nonce/claims. Không log credential hoặc nội dung lỗi SDK có thể chứa dữ liệu.
+Resolve bằng sub; nếu trùng email chưa liên kết, tạo LINK challenge mới, browser-bound và subject-bound, trả yêu cầu xác minh mật khẩu/đồng ý liên kết. Không trả userId nội bộ từ quyết định policy trực tiếp cho frontend.
+POST /api/v1/auth/google/link: yêu cầu LINK challenge và mật khẩu FixLink, đồng ý rõ ràng. Bcrypt ngoài transaction, giới hạn thử sai có hiệu lực theo tài khoản và địa chỉ IP để không vượt qua bằng tạo challenge mới. Kiểm tra lại passwordHash/tokenVersion và trạng thái trong transaction.
+Lưu identity/cấp session/ghi audit/consume challenge trong cùng transaction ngắn. Khóa theo thứ tự thống nhất: user -> challenge -> identity. Cập nhật có điều kiện để challenge chỉ được dùng một lần, kiểm tra expiry tại thời điểm commit. Xử lý UNIQUE conflict bằng đọc lại an toàn, không gộp người dùng. Test hai login/link đồng thời chỉ một bên thành công; audit lỗi phải rollback toàn bộ.
+Tái sử dụng createSession hiện tại sau khi kiểm tra trạng thái, không tạo cơ chế JWT mới. Việc tạo tài khoản mới cần hash mật khẩu ngẫu nhiên ngoài transaction; không dùng sub làm mật khẩu.
+Cờ Google mặc định OFF và chỉ cho phép test 3308 trong giai đoạn này. Startup khi OFF không truy vấn bảng mới. Khi ON cần kiểm tra danh tính DB thật, schema constraints và cấu hình trước khi đăng ký route. Chưa thêm cờ vào env.ts trong bước nền tảng.
+
+5. Kiểm chứng đã chạy
+47/47 unit tests đạt: 15 Google policy, 18 OTP, 14 recovery hiện tại.
+Backend npm run typecheck và npm run build đạt. Không có kiểm thử database hoặc Google thật ở bước này.
+Các file auth.routes.ts, auth.service.ts, schema.prisma, package.json và package-lock.json chưa thay đổi. Không tác động PayPal, webhook, voucher, Matching hoặc AI.
+
+6. Bước kế tiếp
+Chuẩn bị helper backup/restore riêng cho fixlink_payment_test trên3308. Chỉ sau khi backup được kiểm chứng và người dùng xác nhận bước áp dụng mới tạo hai bảng test, bổ sung Prisma và persistence/API. Sau đó mới thêm nút Google cho khách hàng trên5174, kiểm thử thật và kiểm tra đăng nhập mật khẩu/OTP hồi quy.
+Không tự áp dụng lên3306 hoặc thay đổi .env chính. Không yêu cầu Client Secret. Chưa thể tuyên bố đăng nhập Google đã hoàn thành.
+
+Tài liệu chính thức:
+https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid

@@ -1,7 +1,9 @@
+import { TechnicianAvatar } from '../components/TechnicianAvatar'
 import { CheckOutlined, ClockCircleOutlined, CloseOutlined, EllipsisOutlined, EyeOutlined, LockOutlined, ReloadOutlined, SearchOutlined, StarOutlined, TeamOutlined, UnlockOutlined, UserSwitchOutlined } from '@ant-design/icons'
 import { App, Button, Dropdown, Empty, Input, Modal, Pagination, Select, Spin, Tag } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useVettingEnabled } from '../features/technician/useVettingEnabled'
 import { apiErrorMessage } from '../api/http'
 import { AdminLayout } from '../components/AdminLayout'
 import { listAdminTechnicians, updateTechnicianAccountStatus, updateTechnicianApproval, type AdminTechnician, type TechnicianApprovalStatus } from '../features/admin/admin.api'
@@ -15,6 +17,8 @@ const approvalMeta:Record<TechnicianApprovalStatus,{label:string;color:string}> 
 const proficiency:Record<string,string> = {BASIC:'Cơ bản',INTERMEDIATE:'Trung cấp',ADVANCED:'Nâng cao',EXPERT:'Chuyên gia'}
 
 export function AdminTechniciansPage(){
+  const vettingEnabled=useVettingEnabled()
+  const navigate=useNavigate()
   const {message,modal} = App.useApp()
   const [items,setItems] = useState<AdminTechnician[]>([])
   const [loading,setLoading] = useState(true)
@@ -51,7 +55,7 @@ export function AdminTechniciansPage(){
   },[message,page,search,status])
   useEffect(()=>{void load()},[load])
 
-  const decide = (technician:AdminTechnician,next:'APPROVED'|'REJECTED')=>modal.confirm({
+  const decide = (technician:AdminTechnician,next:'APPROVED'|'REJECTED')=>{ if(vettingEnabled!==false){navigate('/admin/technicians/'+technician.userId);return} return modal.confirm({
     title:next==='APPROVED'?'Duyệt hồ sơ kỹ thuật viên?':'Từ chối hồ sơ kỹ thuật viên?',
     content:`${technician.user.fullName} · ${technician.user.email}`,
     okText:next==='APPROVED'?'Duyệt hồ sơ':'Từ chối',cancelText:'Hủy',
@@ -68,6 +72,7 @@ export function AdminTechniciansPage(){
       finally{setWorkingId(undefined)}
     }
   })
+  }
   const toggleAccount = (technician:AdminTechnician,next:'ACTIVE'|'BLOCKED')=>modal.confirm({
     title:next==='BLOCKED'?'Tạm ngưng kỹ thuật viên?':'Mở lại tài khoản kỹ thuật viên?',
     content:next==='BLOCKED'?'KTV sẽ bị đăng xuất và không còn tham gia Matching.':'KTV có thể đăng nhập lại và chuyển sang trạng thái sẵn sàng.',
@@ -111,12 +116,12 @@ export function AdminTechniciansPage(){
             const menu=accountMenu(technician)
             return <tr key={technician.id}>
               <td><Link className={styles.person} to={'/admin/technicians/'+technician.userId} title={technician.user.email+(technician.user.phone?' · '+technician.user.phone:'')}>
-                <span className={styles.avatar}>{technician.user.fullName.trim().charAt(0).toUpperCase()}</span><span className={styles.identity}><strong>{technician.user.fullName}</strong><small>{technician.completedJobCount} công việc</small></span>
+                <TechnicianAvatar avatarUrl={technician.user.avatarUrl} name={technician.user.fullName} size={64}/><span className={styles.identity}><strong>{technician.user.fullName}</strong><small>{technician.completedJobCount} công việc</small></span>
               </Link></td>
               <td>{technician.experienceYears} năm</td>
               <td>{technician.reviewCount>0?<span className={styles.rating} title={technician.reviewCount+' lượt đánh giá'}><StarOutlined/> {Number(technician.averageRating).toFixed(1)}</span>:<span className={styles.muted}>—</span>}</td>
               <td><div className={styles.statuses}><Tag className={styles.status} color={meta.color}>{meta.label}</Tag>{technician.user.status==='BLOCKED'&&<Tag className={styles.status} color="error">Tạm ngưng</Tag>}</div></td>
-              <td><div className={styles.actions}>{technician.approvalStatus==='PENDING'?<Button className={styles.reviewButton} type="primary" loading={workingId===technician.userId} onClick={()=>setReviewing(technician)} aria-label={'Xét duyệt hồ sơ '+technician.user.fullName}>Xét duyệt</Button>:<>
+              <td><div className={styles.actions}>{technician.approvalStatus==='PENDING'?<Button className={styles.reviewButton} type="primary" loading={workingId===technician.userId} onClick={()=>vettingEnabled!==false?navigate('/admin/technicians/'+technician.userId):setReviewing(technician)} aria-label={'Xét duyệt hồ sơ '+technician.user.fullName}>Xét duyệt</Button>:<>
                 <Link to={'/admin/technicians/'+technician.userId} title="Xem hồ sơ" aria-label={'Xem hồ sơ '+technician.user.fullName}><EyeOutlined/></Link>
                 {menu.length>0&&<Dropdown trigger={['click']} menu={{items:menu}} placement="bottomRight"><Button type="text" icon={<EllipsisOutlined/>} title="Thao tác khác" aria-label={'Thao tác khác cho '+technician.user.fullName} loading={workingId===technician.userId}/></Dropdown>}
               </>}</div></td>

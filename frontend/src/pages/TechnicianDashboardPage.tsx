@@ -1,3 +1,4 @@
+import {FinanceReport} from '../components/FinanceReport'
 import {AssignmentJobsPanel} from '../components/AssignmentJobsPanel';
 import {RepairPaymentDialog} from '../components/RepairPaymentPanel';
 import {DispatchNotifications} from '../components/DispatchNotifications';
@@ -356,7 +357,7 @@ export function TechnicianDashboardPage() {
             </a>
             <a className={activeTab==='jobs'?styles.active:undefined} href="#jobs" onClick={e=>{e.preventDefault();setActiveTab('jobs')}}>Việc phù hợp</a>
             <a className={activeTab==='schedule'?styles.active:undefined} href="#schedule" onClick={e=>{e.preventDefault();setActiveTab('schedule')}}>Lịch của tôi</a>
-          </nav>
+          <a className={activeTab==='finance'?styles.active:undefined} href="#finance" onClick={e=>{e.preventDefault();setActiveTab('finance')}}>Tiền dịch vụ</a></nav>
           <DispatchNotifications bell/>
           <Dropdown
             trigger={["click"]}
@@ -383,8 +384,8 @@ export function TechnicianDashboardPage() {
         </div>
       </header>
       <main>
-        <div className={styles.mobileTabs} role="navigation" aria-label="Điều hướng công việc">{[{key:'requests',label:`Đề nghị mới (${pending.length})`},{key:'jobs',label:'Việc phù hợp'},{key:'schedule',label:`Lịch của tôi (${scheduleCounts.active})`}].map(tab=><button key={tab.key} type="button" aria-pressed={activeTab===tab.key} className={activeTab===tab.key?styles.mobileTabActive:undefined} onClick={()=>setActiveTab(tab.key)}>{tab.label}</button>)}</div>
-        {activeTab!=='schedule'&&<><section className={styles.hero}>
+        <div className={styles.mobileTabs} role="navigation" aria-label="Điều hướng công việc">{[{key:'requests',label:`Đề nghị mới (${pending.length})`},{key:'finance',label:'Tiền dịch vụ'},{key:'jobs',label:'Việc phù hợp'},{key:'schedule',label:`Lịch của tôi (${scheduleCounts.active})`}].map(tab=><button key={tab.key} type="button" aria-pressed={activeTab===tab.key} className={activeTab===tab.key?styles.mobileTabActive:undefined} onClick={()=>setActiveTab(tab.key)}>{tab.label}</button>)}</div>
+        {activeTab!=='schedule'&&activeTab!=='finance'&&<><section className={styles.hero}>
           <div>
             <span>
               <i /> Sẵn sàng nhận việc
@@ -418,7 +419,7 @@ export function TechnicianDashboardPage() {
           </article>
         </section>
         </>}
-        <section className={`${styles.content} ${activeTab==='requests'?styles.requestsContent:activeTab==='schedule'?styles.scheduleContent:''}`}>
+        <section className={`${styles.content} ${activeTab==='requests'?styles.requestsContent:['schedule','finance'].includes(activeTab)?styles.scheduleContent:''}`}>
           <div className={styles.mainColumn}>
             <div className={styles.panel} id="requests" hidden={activeTab!=='requests'}>
               <header>
@@ -441,6 +442,7 @@ export function TechnicianDashboardPage() {
               )}
               <div className={styles.responsePolicy}><SafetyCertificateOutlined/> Chỉ nhận việc khi bạn có thể đáp ứng đúng lịch hẹn.</div>
             </div>
+            {activeTab==='finance'&&<FinanceReport/>}
             {activeTab==='jobs'&&<AssignmentJobsPanel onAssigned={()=>{void load();setActiveTab('schedule')}}/>}
             <div className={styles.schedulePanel} id="schedule" hidden={activeTab!=='schedule'}>
               <header className={styles.scheduleHeading}>

@@ -1,5 +1,6 @@
-import {CalendarOutlined, ClockCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, ReloadOutlined, UserOutlined} from '@ant-design/icons'
-import {Avatar, Button} from 'antd'
+import { TechnicianAvatar } from './TechnicianAvatar'
+import {CalendarOutlined, ClockCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, ReloadOutlined} from '@ant-design/icons'
+import {Button} from 'antd'
 import type {Booking} from '../features/booking/booking.api'
 import styles from './OpenAssignmentSummary.module.scss'
 
@@ -74,7 +75,7 @@ export function OpenAssignmentSummary({booking, onRefresh, onReschedule, onOverv
       {request.description && <details className={styles.description}><summary>Mô tả sự cố</summary><p>{request.description}</p></details>}
       <div className={styles.fee}><span>Phí kiểm tra tại nhà</span><strong>{Number.isFinite(fee) ? new Intl.NumberFormat('vi-VN').format(fee) + 'đ' : '—'}</strong></div>
       <div className={styles.previous}>
-        <Avatar size={36} src={booking.technician.user.avatarUrl} icon={<UserOutlined/>}/>
+        <TechnicianAvatar avatarUrl={booking.technician.user.avatarUrl} name={booking.technician.user.fullName}/>
         <div><small>Kỹ thuật viên đã mời</small><strong>{booking.technician.user.fullName}</strong></div>
         <span>{priorStatus}</span>
       </div>

@@ -1,0 +1,56 @@
+FIXLINK - CHUẨN BỊ GOOGLE LOGIN CHO BẢN CHÍNH
+Ngày: 04/12/2026
+
+Phạm vi hiện tại: chỉ chuẩn bị và xác minh sao lưu. Chưa áp dụng Google SQL,
+chưa bật Google login trên 3306; không thay đổi .env.
+
+Đã có bằng chứng integration 13/13 trên 3308, 54/54 unit test về Google,
+OTP và password recovery. Người dùng báo đạt bốn tình huống Google thật:
+tạo mới, đăng nhập lại, liên kết tài khoản bằng mật khẩu/consent và hủy
+Google rồi quay lại đăng nhập bằng mật khẩu.
+
+Helper mới:
+scripts/run-google-main-backup.ps1
+backend/src/scripts/google-main-source-backup.mjs
+backend/src/scripts/google-main-backup.mjs
+
+Chạy helper PowerShell sau khi dừng riêng backend 3000/3001 và đóng các
+phiên SQL dùng hai database FixLink. Giữ MariaDB 3306/3308 hoạt động.
+Nhập BACKUP, tài khoản database chính và mật khẩu tương ứng tại lời nhắc.
+Mật khẩu nhập ẩn, chuyển qua stdin; không đặt vào command line hoặc file.
+Nếu tài khoản database chính thực sự không có mật khẩu thì để trống
+phần mật khẩu 3306; mật khẩu root test 3308 phải là mật khẩu đã đặt.
+Không đoán mật khẩu, không thử tự động hoặc reset tài khoản.
+
+Helper sao lưu source, kể cả file chưa commit, vào thư mục duy nhất dưới
+.cache/google-main-preparation. Không sao chép .env hoặc credential cache;
+đối chiếu SHA-256 từng file và lưu manifest, Git HEAD/status.
+
+Phần database không đọc .env. Host/port/database/datadir/phiên bản được
+kiểm chứng trước khi thao tác. Kết nối nguồn 3306 đặt SESSION TRANSACTION
+READ ONLY, chỉ chạy truy vấn kiểm tra và dump --single-transaction.
+Không chạm bảng quyền mysql. Không chạy GRANT/REPAIR/FLUSH.
+
+Dump chỉ chứa database nghiệp vụ dich_vu_sua_chua. Nếu gặp bảng ngoài
+InnoDB, view/routine/trigger/event hoặc thiếu checksum thì dừng để review.
+Sau dump, kiểm tra danh sách bảng, giới hạn SQL và checksum nguồn.
+Chỉ tạo clone tên riêng fixlink_google_main_backup_<timestamp>_<random>
+trên 3308, không ghi đè database có sẵn. Phục hồi và so sánh số dòng,
+checksum, SHA-256 cấu trúc tất cả bảng. So sánh nguồn và database test
+hiện tại lần cuối. Giữ clone để kiểm chứng/diễn tập về sau, không tự xóa.
+
+Không tự chạy helper database vì cần người dùng nhập mật khẩu và dừng
+backend để đối chiếu ổn định. Nếu STOPPED: giữ nguyên trạng thái, báo
+stage/code; không reset, không migration và không tự chạy lại.
+
+Điểm cần xử lý ở các bước sau (chưa thực hiện):
+- Google SQL hiện ở prisma/drafts, chưa là migration chính thức.
+- Cần diễn tập artifact migration chính thức trên clone trước khi áp dụng.
+- Backend và frontend Google hiện chỉ cho test 3001/5174/3308.
+- Cần thiết kế opt-in/readiness cho main và khai báo origin 5173 ở Google.
+- Không mang tài khoản, identity hoặc challenge phát sinh ở test sang main.
+- Không đưa Google Client Secret vào frontend; GIS hiện dùng public Client ID.
+- Chính sách dọn challenge hết hạn cần được chốt trước triển khai vận hành.
+
+Kết quả database chỉ được đánh dấu đạt sau khi người dùng chạy helper
+và audit xác nhận success=true, restoreVerified=true, mainDataUnchanged=true.

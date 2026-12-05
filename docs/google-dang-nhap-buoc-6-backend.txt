@@ -1,0 +1,55 @@
+FIXLINK GOOGLE - BACKEND TEST, CHƯA TÍCH HỢP GIAO DIỆN
+Ngày04/12/2026
+
+1. Cấu trúc test đã được kiểm chứng
+Audit test-schema1796317292383_52c0a2da18 xác nhận backup/restore mới khớp,36 bảng cũ và lịch sử migration không đổi. Hai bảng google_identities và google_auth_challenges đã tạo rỗng trên fixlink_payment_test /3308, cấu trúc khớp clone diễn tập. Không kết nối3306.
+
+2. Backend đã bổ sung
+google-auth.service.ts: tạo challenge, đăng nhập theo sub, đăng ký CUSTOMER và liên kết tường minh bằng mật khẩu FixLink. Mật khẩu Google không được thu thập. Tài khoản trùng email không tự động gộp; ADMIN/TECHNICIAN/tài khoản khóa không được cấp session Google.
+google-token-verifier.ts: Google Auth Library11.3.4 xác minh chữ ký, audience, issuer, expiry; policy tiếp tục kiểm tra nonce/email và tài khoản. Không dùng decode JWT để xác thực. Không log token hoặc lỗi SDK gốc.
+google-auth.routes.ts và google-auth.runtime.ts: POST /api/v1/auth/google/challenge, /login, /link. Origin phải trùng WEB_APP_URL5174, rate limit10 yêu cầu/phút/IP, challenge cookie HttpOnly/SameSite=Strict, no-store. Refresh token chỉ trong cookie, tái sử dụng createSession hiện tại. Không yêu cầu Client Secret.
+google-auth.readiness.ts: khi bật mới đọc metadata, kiểm tra đúng database3308/datadir/version, cột/nullable/collation, UNIQUE/FK/CHECK. Khi tắt không truy vấn các bảng Google.
+
+3. Mặc định và tương thích
+GOOGLE_AUTH_TEST_ENABLED mặc địnhfalse; GOOGLE_AUTH_CLIENT_ID mặc định rỗng. Chỉ cho bật nếu NODE_ENV=test, backend127.0.0.1:3001, database127.0.0.1:3308/fixlink_payment_test và frontendlocalhost/127.0.0.1:5174.
+Không sửa .env chính. Không thêm chế độ main3306. Không sửa PayPal/webhook/voucher/Matching/AI. Luồng mật khẩu/OTP cũ giữ nguyên; auth.service.ts chỉ export hàm createSession để tái sử dụng. auth.routes.ts gắn nhánh Google; nhánh này không có endpoint khi OFF.
+Chưa chỉnh schema.prisma hoặc generate client: các bảng Google được truy cập bằng SQL tham số hóa tương tự store OTP hiện có. Trước khi phát hành main cần chính thức hóa migration/Prisma model và kế hoạch chuyển từ DDL thử nghiệm; không chạy CREATE trùng trên test.
+
+4. Transaction và bảo mật liên kết
+Google HTTP call và bcrypt ngoài transaction. Kiểm tra lại tài khoản/trạng thái/tokenVersion/passwordHash, khóa user trước challenge khi có tài khoản, consume challenge và lưu identity/session/audit trong transaction ngắn. UNIQUE bảo vệ đăng ký/liên kết đồng thời; lỗi cạnh tranh không tự gộp user hoặc tự retry cấp phiên.
+Mật khẩu liên kết sai tăng cả counter challenge và counter tài khoản, khóa tài khoản sau5 lần theo cấu hình hiện có; tạo challenge mới không vượt qua khóa. Thay đổi tokenVersion làm mất hiệu lực LINK cũ. Không dùng OTP reset làm grant liên kết.
+Email không phải Gmail và không có hd được yêu cầu xác minh bổ sung; giai đoạn đầu chặn đăng ký mới qua Google cho trường hợp này, không tạo kết quả giả.
+Chưa có tác vụ tự dọn challenge cũ; cần bổ sung chính sách lưu giữ/dọn theo lô trước khi triển khai thật. Khi Google lỗi, không cấp phiên và người dùng vẫn có thể dùng mật khẩu.
+
+5. Kiểm thử đã chạy, không kết nối database
+54/54 kiểm thử đạt:22 Google (15 policy +7 SDK/HTTP/readiness) và32 OTP/recovery hiện có. SDK kiểm tra chữ ký bằng khóa RSA tổng hợp offline, không gọi Google thật. HTTP dùng service fixture để kiểm tra Origin/cookie/DTO/OFF; không phải bằng chứng API/database Google thật đã hoạt động.
+Hai regression test UTC của helper cũng đã đạt trước đó. TypeScript typecheck và backend build đạt.
+Thư viện Google được tải với ignore-scripts, không cập nhật dependency cũ; cache đặt ởổD. Không đọc/in Client Secret, token hoặc mật khẩu. Chưa push Git.
+
+6. Kiểm thử tích hợp database tiếp theo
+Helper mới: scripts/run-google-test.ps1
+Runner: backend/src/scripts/google-auth.integration.ts
+Chạy:
+& "D:\DATN\scripts\run-google-test.ps1"
+
+Giữ MariaDB3308 chạy, đóng riêng backend test3001 và SQL client dùng fixlink_payment_test. Nhập mật khẩu root3308 tại lời nhắc ẩn. Helper không đọc .env chính, không chạy SQL schema/migration, không gọi Google hoặc gửi email. Cấu hình session test dùng secret ngẫu nhiên trong bộ nhớ, trỏ duy nhất3308.
+13 kiểm tra dự kiến: đăng ký CUSTOMER, session/refresh thực, replay, returning sub, Origin/cookie, email trùng chờ liên kết, consent/sai mật khẩu, liên kết một lần, khóa5 lần, role/status, credential version thay đổi, rollback lỗi phiên, đăng nhập đồng thời, mật khẩu cũ vẫn dùng được (một số tình huống gộp trong cùng kiểm tra).
+Chỉ tạo tài khoản/challenge tổng hợp có định danh ngẫu nhiên rồi dọn đúng các fixture đó. Đối chiếu lại số dòng/checksum/schema các bảng. Auto-increment có thể tăng do tạo fixture, không reset sequence để che dấu việc này; bỏ giá trị next auto-increment khỏi so sánh cấu trúc, các cột/ràng buộc khác vẫn phải khớp.
+Nếu STOPPED, không reset/chạy lại; gửi stage/code. Chưa chạy integration vì cần người dùng nhập mật khẩu3308. Chưa thể tuyên bố Google đăng nhập thành công. Sau integration đạt mới triển khai nút Google và luồng liên kết trên5174 rồi thử tài khoản Google thật.
+
+Tài liệu tham chiếu:
+https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+
+CẬP NHẬT CHẨN ĐOÁN
+Run1796318126612_157d94cadd dừng ởPREFLIGHT, tests rỗng, không có snapshot ban đầu/cleanup. Chưa tạo fixture, không chạy SQL schema, không kết nối3306. Lỗi đã bị helper gom thành mã chung nên chưa đủ bằng chứng xác định nguyên nhân.
+Đã bổ sung stage chi tiết cho từng truy vấn readiness, kiểm tra idle và snapshot; chỉ ghi tên loại lỗi/mã/số đã lọc, không ghi thông báo gốc hoặc SQL.
+Chạy riêng chế độ đọc:
+& "D:\DATN\scripts\run-google-test.ps1" -Mode diagnose
+Nhập mật khẩu3308 tại lời nhắc ẩn. Chế độ này chỉ chạy SELECT/SHOW CREATE/CHECKSUM trong preflight; không import runtime app, không tạo tài khoản/challenge, không cleanup bằng DELETE, không gọi Google hoặc đọc .env. Dừng sau snapshot, không tự chuyển sang integration.
+Chưa chạy chẩn đoán thực tế vì cần người dùng nhập mật khẩu. Không chạy lại integration khi chưa xác định nguyên nhân.
+
+CẬP NHẬT 04/12/2026 - KẾT NỐI PREFLIGHT
+Audit 1796318307276_22f43f531c: schemaReady=true, dừng tại PREFLIGHT_IDLE_CLIENTS với 5 kết nối khác; chưa tạo fixture hoặc thay đổi dữ liệu.
+Đã xác định lỗi cấu hình pool trong helper: MariaDB mặc định minimumIdle bằng connectionLimit (6), nên phép đếm có thể nhận 5 kết nối do chính helper mở là kết nối bên ngoài.
+Đã tách preflight thành pool tối đa 1 kết nối, minimumIdle=0. Giữ nguyên điều kiện chặn mọi kết nối khác tới database test. Chỉ sau khi kiểm tra và snapshot đạt, integration mới mở pool tối đa 6 kết nối để kiểm thử đồng thời. Chế độ diagnose vẫn chỉ đọc và không mở pool integration.
+Không dừng hoặc KILL kết nối, không chạy migration, không thay đổi .env hay database chính. Cần chạy lại helper với mật khẩu nhập ẩn để xác minh trên 3308; chưa tuyên bố integration đạt.

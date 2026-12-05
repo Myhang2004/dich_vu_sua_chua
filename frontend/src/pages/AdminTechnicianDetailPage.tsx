@@ -1,3 +1,4 @@
+import { TechnicianAvatar } from '../components/TechnicianAvatar'
 import { ArrowLeftOutlined, CalendarOutlined, CheckCircleOutlined, CheckOutlined, ClockCircleOutlined, EnvironmentOutlined, IdcardOutlined, MailOutlined, PhoneOutlined, StarOutlined, ToolOutlined } from '@ant-design/icons'
 import { Alert, Button, Spin, Tag } from 'antd'
 import { useEffect, useState } from 'react'
@@ -8,6 +9,8 @@ import { HomeApplianceIcon } from '../components/HomeApplianceIcon'
 import { getAdminTechnician, type AdminTechnicianDetail } from '../features/admin/admin.api'
 import { applianceKind } from '../features/service-request/dashboard-presentation'
 import styles from './AdminTechnicianDetailPage.module.scss'
+import { TechnicianVettingPanel } from '../components/TechnicianVettingPanel'
+import { useVettingEnabled } from '../features/technician/useVettingEnabled'
 
 const days=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy']
 const week=[1,2,3,4,5,6,0]
@@ -23,17 +26,19 @@ function skillApproval(status:AdminTechnicianDetail['approvalStatus'],approved:b
 }
 
 export function AdminTechnicianDetailPage(){
+  const vettingEnabled=useVettingEnabled()
   const {id}=useParams()
   const navigate=useNavigate()
   const [data,setData]=useState<AdminTechnicianDetail>()
   const [error,setError]=useState('')
+  const [revision,setRevision]=useState(0)
   useEffect(()=>{
     if(!id)return
     let current=true
     setError('')
     void getAdminTechnician(id).then(value=>{if(current)setData(value)}).catch(reason=>{if(current)setError(apiErrorMessage(reason))})
     return()=>{current=false}
-  },[id])
+  },[id,revision])
   if(error)return <AdminLayout active="technicians"><div className={styles.state}><Alert type="error" showIcon message={error}/><Button onClick={()=>navigate('/admin/technicians')}>Quay lại danh sách</Button></div></AdminLayout>
   if(!data||data.userId!==id)return <AdminLayout active="technicians"><div className={styles.state}><Spin size="large"/></div></AdminLayout>
 
@@ -59,10 +64,11 @@ export function AdminTechnicianDetailPage(){
   ]
 
   return <AdminLayout active="technicians">
+    {vettingEnabled&&id&&<TechnicianVettingPanel key={id} ownerId={id} onChange={()=>setRevision(value=>value+1)}/>}
     <div className={styles.intro}><button onClick={()=>navigate('/admin/technicians')}><ArrowLeftOutlined/> Kỹ thuật viên <span>/ Chi tiết hồ sơ</span></button><h1>Chi tiết kỹ thuật viên</h1></div>
     <section className={styles.profile} aria-label="Hồ sơ kỹ thuật viên">
       <div className={styles.identity}>
-        <span className={styles.avatar}>{data.user.fullName.trim().charAt(0).toUpperCase()}</span>
+        <TechnicianAvatar avatarUrl={data.user.avatarUrl} name={data.user.fullName}/>
         <div className={styles.contact}><h2>{data.user.fullName}</h2><a href={'mailto:'+data.user.email} title={data.user.email}><MailOutlined/><span>{data.user.email}</span></a>{data.user.phone&&<a href={'tel:'+data.user.phone}><PhoneOutlined/><span>{data.user.phone}</span></a>}</div>
         <div className={styles.approval}><Tag color={approval.color} icon={data.approvalStatus==='APPROVED'?<CheckCircleOutlined/>:undefined}>{approval.text}</Tag><span className={data.user.status==='ACTIVE'?undefined:styles.accountWarning}>{data.user.status==='ACTIVE'?'Tài khoản hoạt động':'Tài khoản tạm ngưng'}</span></div>
       </div>

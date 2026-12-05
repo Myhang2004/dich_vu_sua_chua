@@ -30,6 +30,12 @@ try{
  stage='READ_AI_TABLES';await prisma.incidentAiDailyUsage.count();await prisma.incidentAiAnalysis.count();
  const settings=await prisma.incidentAiSettings.findUnique({where:{id:1}});
  stage='VERIFY_OTP_READINESS';
+ if(env.TECHNICIAN_VETTING_MAIN_ENABLED){
+  stage='VERIFY_MAIN_VETTING_READINESS';
+  const {verifyMainVettingReady}=await import('../modules/technician/technician-vetting.runtime.js');
+  await verifyMainVettingReady();
+  console.log('Main technician vetting verified: schema ready | private evidence | versioned review ON');
+ }
  const {assertOtpDatabaseReady}=await import('../modules/auth/otp-readiness.js');
  await assertOtpDatabaseReady(prisma,env);
  if(env.GOOGLE_AUTH_MAIN_ENABLED){

@@ -1,0 +1,116 @@
+FIXLINK — XÉT DUYỆT HỒ SƠ VÀ MINH CHỨNG KỸ THUẬT VIÊN
+Trạng thái: SQL đã kiểm chứng trên clone riêng ở 3308; có bộ quy tắc backend độc lập. Chưa tích hợp API/giao diện hoặc áp dụng trên database test gốc và bản chính.
+
+1. Kết quả rà soát
+- Đăng ký tạo technician_profiles ở PENDING/OFFLINE; kỹ năng chưa được duyệt.
+- Admin hiện chỉ chọn APPROVED/REJECTED. Khi duyệt, các kỹ năng được đánh dấu isVerified.
+- TechnicianEntryPage hiện chưa có luồng bổ sung và gửi lại hồ sơ bị từ chối.
+- Ảnh sự cố hiện được phục vụ qua /uploads công khai. Không dùng nơi này để lưu minh chứng riêng tư.
+- SecurityAuditLog có thể tái sử dụng để lưu lịch sử xét duyệt, không cần thêm bảng nhật ký riêng.
+
+2. Phạm vi đề xuất
+- Bắt buộc ảnh đại diện, kỹ năng chuyên môn, số năm kinh nghiệm và ít nhất một minh chứng nghề nghiệp. Tận dụng phần giới thiệu hiện tại, không tạo lại quy trình đăng ký.
+- Minh chứng có thể là chứng chỉ, xác nhận kinh nghiệm hoặc ảnh công việc. Không bắt buộc mọi người có chứng chỉ.
+- Chỉ nhận JPEG/PNG/WebP, kiểm tra nội dung thật; tối đa 5 MB mỗi ảnh, một chân dung và tối đa bốn minh chứng.
+- Không thu CCCD, không nhận diện khuôn mặt, không gọi AI để đánh giá năng lực.
+- Nhãn công khai: “Đã được FixLink xét duyệt”. Đây là xét duyệt hồ sơ thủ công, không bảo đảm tuyệt đối danh tính hoặc tay nghề.
+
+3. Dữ liệu bổ sung
+- Không thêm bảng mới. Thay thế đề xuất hai bảng trước; SQL cũ chưa được áp dụng.
+- Tận dụng User.avatarUrl, TechnicianSkill, bio, experienceYears, approvalStatus, approvedByUserId và approvedAt.
+- Bổ sung sáu trường nullable vào technician_profiles: vetting_documents, vetting_review_note, vetting_version, vetting_submitted_version, vetting_submitted_at, vetting_needs_additions.
+- vetting_documents lưu mảng JSON tối đa bốn metadata: id, kind, storageKey, mimeType, sizeBytes, sha256, uploadedAt; không chứa ảnh hoặc URL công khai.
+- Các trường bổ sung của hồ sơ cũ giữ NULL; không backfill hoặc tự đổi trạng thái.
+- SQL dự thảo: backend/prisma/drafts/technician-vetting.sql. Chưa đưa vào migration chính.
+- Giữ nguyên enum và trường approvalStatus hiện tại để tương thích Matching.
+- Khóa hàng hồ sơ hiện có và cập nhật có điều kiện để ngăn gửi/duyệt đồng thời.
+- vetting_version tăng khi sửa dữ liệu liên quan, lưu vetting_submitted_version khi gửi; chỉ duyệt khi phiên bản khớp.
+- Các ràng buộc theo vai trò, số lượng file và tính đầy đủ được kiểm tra thêm tại service.
+
+4. Luồng xử lý
+- KTV mới: tạo tài khoản → hoàn thiện hồ sơ/minh chứng → gửi xét duyệt → chờ Admin.
+- Admin: xem hồ sơ và minh chứng riêng tư → duyệt, yêu cầu bổ sung hoặc từ chối kèm nhận xét.
+- Khi cần bổ sung: KTV chỉnh sửa, gửi lại; xóa thông tin quyết định hiện tại nhưng giữ lịch sử trong SecurityAuditLog.
+- Khi đã từ chối: sửa hồ sơ hiện có rồi gửi phiên bản mới; giữ bản chụp metadata phiên bản trước trong SecurityAuditLog.
+- Hồ sơ đã gửi/đã duyệt không sửa file trực tiếp. Thay đổi phải được kiểm soát theo phiên bản.
+- Tận dụng service duyệt hiện tại, dùng transaction ngắn, khóa hồ sơ, kiểm tra phiên bản; cập nhật trạng thái và audit cùng transaction. Khi bật tính năng, sửa kỹ năng/ảnh/kinh nghiệm đều phải tăng phiên bản.
+- Yêu cầu bổ sung giữ approvalStatus=PENDING, đặt vetting_needs_additions=1 và nhận xét. Không thêm enum ảnh hưởng Matching. Gửi lại xóa cờ bổ sung sau khi lưu audit.
+- Audit lưu bản chụp dữ liệu xét duyệt có cấu trúc, không ghi ra log thường. Giữ file được bản chụp audit tham chiếu; không ghi đè file cũ.
+- Upload file ngoài transaction; ghi metadata sau khi xác minh. Dọn file mồ côi chỉ theo quy trình riêng, không xóa file có tham chiếu.
+- Không chuyển KTV cũ đã được duyệt sang chờ duyệt hàng loạt. Không tự động cấp nhãn “đã kiểm tra minh chứng” cho dữ liệu cũ.
+- Giữ nguyên quy tắc hiện tại về sửa kỹ năng và công việc đã phân công; không đổi Matching, thanh toán hoặc lịch hẹn.
+
+5. Quyền truy cập và API dự kiến
+- KTV: xem/sửa hồ sơ của mình, tải minh chứng và gửi xét duyệt.
+- Admin: xem danh sách chờ, đọc file riêng tư, ra quyết định.
+- Khách: chỉ nhận ảnh chân dung được phép công khai và nhãn xét duyệt; không nhận file minh chứng hoặc nhận xét nội bộ.
+- API dự kiến: /technicians/me/vetting, /technicians/me/vetting/documents,
+  /technicians/me/vetting/submit, /admin/technicians/:userId/vetting,
+  /admin/technicians/:userId/vetting/review, /technicians/vetting/documents/:documentId/content.
+- Đường dẫn cuối phải xác thực quyền chủ hồ sơ/Admin, kiểm tra đường dẫn file; không coi UUID là cơ chế phân quyền.
+- Không lưu tên người dùng hoặc đường dẫn do người dùng cung cấp làm storage_key.
+- Nhận xét yêu cầu bổ sung được trả cho chính KTV; không trả cho khách. Nội dung riêng tư không ghi vào log thường.
+
+6. Triển khai từng bước
+- Backup/restore đã đạt: clone fixlink_vetting_restore_1796462100369_e8e8a42d6e, nguồn fixlink_payment_test trên 3308.
+- Kiểm chứng SQL clone đạt 10 bài: sáu cột nullable, dữ liệu hồ sơ cũ, index/FK giữ nguyên; JSON/phiên bản/cờ bổ sung; cập nhật đồng thời và rollback. Đối chiếu đủ 38 bảng; nguồn test không đổi, không kết nối 3306.
+- Báo cáo: .cache/technician-vetting/rehearsals/1796462413161_96e2a3968c/result.json.
+- Bộ quy tắc độc lập: technician-vetting.policy.ts, 11 unit test không dùng database, SMTP hoặc API ngoài. Chưa được nối vào route đang chạy.
+- Đã tạo service lưu metadata/file riêng tư và router riêng cho API KTV/Admin. Router CHƯA gắn vào app.ts; không thay đổi backend chính hoặc Prisma schema dùng chung.
+- API kiểm thử dự kiến mount tại /api/v1/technician-vetting: GET/PATCH /me, POST /me/images, DELETE /me/documents/:documentId, POST /me/submit, GET /admin/:owner, POST /admin/:owner/review, GET /documents/:owner/:documentId/content và /portraits/:owner/:key.
+- Ảnh lưu riêng theo clone dưới .cache/technician-vetting/private, không có route static công khai. Upload một ảnh/lần; phiên bản bắt buộc; hồ sơ chờ duyệt hoặc đã duyệt không được âm thầm thay ảnh.
+- Service kiểm tra hash file trước gửi/duyệt, bên ngoài transaction; kiểm tra lại phiên bản khi khóa hàng. Nếu kết quả commit không chắc chắn do lỗi kết nối thì giữ file để chẩn đoán, không tự xóa file có thể đã được tham chiếu.
+- Kiểm thử offline đạt 13 bài, TypeScript đạt. Kiểm thử database/HTTP thật CHƯA chạy; dùng scripts/run-technician-vetting-integration.ps1 trên clone đã xác minh. Helper dùng JWT và middleware phân quyền hiện tại; chỉ tạo/dọn đúng các tài khoản tổng hợp của lượt test.
+- Integration khi thành công đối chiếu toàn bộ bảng và dọn file thử nghiệm. Chỉ sequence của clone có thể tăng do tạo tài khoản/audit; không reset sequence. Khi lỗi giữ dữ liệu thử để chẩn đoán, không tự reset/chạy lại.
+- Lượt integration 1796467175594_2b21ff7ac3 dừng sau kiểm tra JWT, có TypeError khi xử lý hồ sơ. Chưa kết luận API integration đạt; các fixture của lượt dừng được giữ nguyên trên clone.
+- Đã tái hiện lỗi raw UNSIGNED bigint không được chuẩn hóa trước so sánh/trả JSON và sửa tại ranh giới đọc SQL. Thêm bốn regression test; tổng 17 kiểm thử offline đạt, TypeScript đạt. Helper bổ sung stage, ID fixture và stack frame giới hạn, không in nội dung lỗi có thể chứa dữ liệu/mật khẩu. Cần chạy integration thật lại để xác nhận.
+- Sau khi đạt: backend và kiểm thử bằng tài khoản tổng hợp, rồi giao diện KTV/Admin trên 3001/5174.
+- Feature mặc định tắt. Khi tắt phải dùng select tường minh chỉ gồm cột cũ, kể cả nested query, không đọc/ghi cột mới hoặc đổi luồng cũ. Kiểm thử schema cũ trước khi phát hành Prisma Client cập nhật.
+- Chỉ xem xét bản chính 3306 sau kiểm thử và xác nhận riêng.
+
+7. Kiểm thử cần có
+- File giả MIME, quá lớn, quá số lượng, truy cập file của KTV khác, khách truy cập minh chứng.
+- Gửi thiếu chân dung/minh chứng/kinh nghiệm; gửi hai lần đồng thời; hai Admin duyệt đồng thời.
+- KTV đổi dữ liệu khi Admin đang duyệt; hồ sơ cũ không được duyệt nhầm.
+- Yêu cầu bổ sung, gửi lại, từ chối, tạo phiên bản mới, lưu audit và rollback khi lỗi.
+- Khi feature tắt: đăng ký/duyệt cũ vẫn chạy trên schema cũ, không query cột mới.
+- Hồ sơ chưa duyệt không nhận việc; KTV cũ và công việc hiện có không bị thay đổi.
+- File minh chứng không xuất hiện trong API công khai, /uploads hoặc kết quả Matching.
+
+9. Kết quả API và bước giao diện thử nghiệm
+- Integration 1796467484631_560e12c26e đạt 10/10, JWT/phân quyền thật, ảnh riêng tư, gửi lại hồ sơ, xét duyệt đồng thời và audit. Fixture của lượt thành công được dọn; dữ liệu/cấu trúc cũ trên clone không đổi. Không kết nối 3306 hoặc ghi nguồn fixlink_payment_test.
+- Frontend bổ sung TechnicianVettingPanel: lưu kỹ năng/kinh nghiệm, ảnh đại diện, tối đa bốn minh chứng, gửi hồ sơ; Admin xem ảnh có xác thực, yêu cầu bổ sung/từ chối/duyệt. Không cho sửa hồ sơ đang chờ hoặc đã duyệt.
+- Bản thử riêng: npm run dev:technician-vetting-test tại frontend, 127.0.0.1:5174, proxy cố định 3001. Bản chính không bật cờ này và giữ giao diện hiện tại.
+- Backend thử: scripts/run-technician-vetting-backend.ps1, nhập ẩn mật khẩu root TEST 3308. Chỉ chấp nhận clone đã kiểm chứng. Không đọc .env, chạy migration hoặc worker; SMTP/Google/PayPal/AI không được bật.
+- Đăng nhập/đăng ký KTV và các thao tác xét duyệt chỉ thay đổi clone. Đăng nhập Admin bằng tài khoản sẵn có trong clone; không tạo/reset mật khẩu Admin. Không có chức năng nhận việc/thanh toán trong server thử riêng này.
+- Kiểm tra offline 17/17 và TypeScript backend/frontend đạt. Frontend build đạt; có cảnh báo kích thước bundle, không phải lỗi build.
+- CHƯA kiểm thử thủ công giao diện tải ảnh/gửi hồ sơ/xét duyệt trên desktop/mobile. Chưa triển khai bản chính hoặc mở ảnh cho khách.
+- Chạy thử lần lượt: đăng ký KTV mới → lưu thông tin → tải ảnh đại diện và một minh chứng khác ảnh đại diện → gửi hồ sơ; Admin yêu cầu bổ sung → KTV sửa/gửi lại → Admin duyệt. Tải lại hồ sơ để đối chiếu trạng thái. Chứng chỉ không bắt buộc; không dùng ảnh CCCD.
+- Người dùng đã xác nhận luồng duyệt trực tiếp; ảnh chụp cho thấy KTV thấy trạng thái đã duyệt, nhận xét và không còn quyền sửa hồ sơ. Người dùng tiếp tục xác nhận đã thử các nhánh bổ sung/từ chối; chưa có kiểm chứng riêng về bố cục mobile.
+
+10. Chuẩn bị diễn tập theo dữ liệu bản chính
+- Helper mới: scripts/run-technician-vetting-main-backup.ps1. Bước này chỉ sao lưu source và đọc/backup dich_vu_sua_chua ở 3306, phục hồi vào clone mới fixlink_vetting_restore_<timestamp>_<random> trên 3308. Không ghi đè clone đã thử hoặc fixlink_payment_test.
+- Khớp danh tính MariaDB 10.4.32, cổng và datadir: 3306 D:/FixLinkData/mariadb-main/data; 3308 D:/DATN/.cache/mariadb-payment-3308/data. Nếu khác phải dừng.
+- Dừng riêng backend 3000/3001, đóng phiên SQL/phpMyAdmin dùng database FixLink để số liệu đối chiếu ổn định; giữ hai MariaDB chạy. Không dừng/xóa instance hoặc dữ liệu.
+- Nhập root MAIN 3306 và root TEST 3308 bằng lời nhắc ẩn riêng; không dùng mật khẩu runtime thay root, không gửi vào chat. Không đọc .env hoặc dùng thông tin xác thực trong command line/file.
+- Source bao gồm thay đổi chưa commit, loại trừ .env, uploads, cache và file khóa bí mật. Backup SQL ở .cache được Git bỏ qua, chứa dữ liệu nên không chia sẻ/công khai.
+- Đối chiếu toàn bộ bảng InnoDB theo cấu trúc, số dòng và checksum trước/sau; xác nhận nguồn test và bản chính không đổi. Nếu có view/routine/trigger/event, cột vetting_ đã tồn tại hoặc backup/restore không khớp thì dừng để xem xét.
+- Chưa chạy helper database ở bước chuẩn bị này. Cú pháp JavaScript và PowerShell đã kiểm tra đạt. Chưa áp dụng sáu cột vetting lên bản chính hoặc bật route main.
+- Chỉ sau backup/restore đạt mới chuẩn bị diễn tập schema/API và tích hợp giao diện trên clone mới. Không bỏ guard chỉ cho phép clone 3308 để gắn vào 3306.
+- Backup/restore bản chính đã xác minh tại .cache/technician-vetting/main-preparation/database-1796471218643_2814938260/result.json: đủ 41 bảng, mainDataUnchanged=true, existingTestUnchanged=true, chưa chạy SQL vetting hoặc migration. Hash backup đã đối chiếu lại đạt.
+- Clone mới được pin: fixlink_vetting_restore_1796471218643_2814938260. Không dùng lại clone UI đã có dữ liệu thử xét duyệt.
+- Helper diễn tập: scripts/run-technician-vetting-main-rehearsal.ps1; nhận ẩn mật khẩu TEST 3308. Chỉ kết nối clone mới và đọc database test cũ 3308, không kết nối bản chính. Kiểm tra backup/baseline/hash SQL trước ALTER TABLE, sáu cột nullable, cột/index/FK cũ, dữ liệu hồ sơ, CHECK, rollback và cập nhật đồng thời. Đối chiếu các bảng còn lại không đổi.
+- Cú pháp helper diễn tập đạt; CHƯA chạy SQL diễn tập trên clone mới, đang chờ người dùng chạy helper. Nếu lỗi dừng, không chạy lại/reset hoặc tự sửa dữ liệu.
+
+- Diễn tập schema trên clone dữ liệu main đã đạt 10/10: .cache/technician-vetting/main-preparation/rehearsals/1796471528708_f274398155/result.json. Đối chiếu đủ 41 bảng; dữ liệu hồ sơ cũ và nguồn test không đổi; không kết nối 3306.
+- Helper API kế tiếp: scripts/run-technician-vetting-main-integration.ps1, pin đúng clone fixlink_vetting_restore_1796471218643_2814938260 và báo cáo schema trên. Chỉ dùng tài khoản tổng hợp, JWT/phân quyền thật và ảnh fixture; không SMTP/API ngoài, không migration. Chưa chạy integration trên clone mới; chưa áp dụng schema hoặc route lên main.
+
+- API trên clone dữ liệu main đạt 10/10 tại .cache/technician-vetting/main-preparation/integration/1796471799503_95b331d32c/result.json; fixture được dọn, dữ liệu/cấu trúc cũ không đổi, không kết nối main.
+- Helper schema MAIN đã chuẩn bị: scripts/run-technician-vetting-main-schema.ps1. Kiểm tra --plan-only đạt, chưa kết nối hoặc chạy SQL main. Phạm vi và hoàn tác tại docs/ke-hoach-ap-dung-schema-xet-duyet-ktv.txt. Chờ xác nhận riêng trước thao tác 3306; xét duyệt main vẫn OFF.
+
+8. Giới hạn
+- SQL và API đã kiểm chứng ở clone MariaDB 10.4.32; giao diện mới chờ kiểm thử thủ công. Toàn bộ chức năng chưa được phát hành trên bản chính.
+- ALTER TABLE có thể khóa bảng và tự commit; không thể dựa vào rollback transaction để hoàn tác schema. Kiểm thử clone mới trên 3308, đối chiếu sáu cột, ràng buộc và dữ liệu cũ trước/sau.
+- JSON phù hợp với tối đa bốn minh chứng/hồ sơ; nếu cần truy vấn từng tài liệu hoặc nhiều phiên bản độc lập thì mới cân nhắc bảng riêng.
+- Ảnh minh chứng có thể bị làm giả. Admin cần liên hệ/phỏng vấn khi thông tin chưa rõ.
+- Chưa thiết kế chính sách thời hạn lưu/xóa minh chứng; cần chốt trước khi triển khai thật.

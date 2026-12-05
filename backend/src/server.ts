@@ -1,4 +1,5 @@
 import { app } from "./app.js";
+import { verifyMainVettingReady } from './modules/technician/technician-vetting.runtime.js';
 import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
 import {startAssignmentWorker,stopAssignmentWorker} from './modules/assignment/assignment.worker.js';
@@ -19,6 +20,10 @@ try{await assertPaymentDatabaseReady(prisma,env);}catch(error){
   await prisma.$disconnect();process.exit(1);
 }
 
+try { await verifyMainVettingReady(); } catch {
+  console.error('VETTING_MAIN_STARTUP_CHECK_FAILED');
+  await prisma.$disconnect(); process.exit(1);
+}
 const server = app.listen(env.PORT, env.APP_HOST, () => {
   startAssignmentWorker();
   console.log("Home Repair API đã khởi động", {

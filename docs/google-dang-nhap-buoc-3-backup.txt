@@ -1,0 +1,31 @@
+FIXLINK GOOGLE - BƯỚC 3: BACKUP DATABASE TEST
+
+Helper: scripts/run-google-test-backup.ps1
+Runner: backend/src/scripts/google-test-backup.mjs
+
+Chỉ sử dụng MariaDB 10.4.32 tại127.0.0.1:3308, datadir D:/DATN/.cache/mariadb-payment-3308/data. Không đọc .env hoặc kết nối3306/3307. Không import app, không gửi mail hoặc gọi Google.
+
+Trước khi chạy:
+1. Giữ MariaDB3308 hoạt động. Không khởi tạo lại datadir.
+2. Dừng backend test3001 và đóng phiên SQL đang sử dụng fixlink_payment_test. Không cần dừng backend chính3000.
+3. PowerShell: & "D:\DATN\scripts\run-google-test-backup.ps1"
+4. Nhập mật khẩu root của3308 tại lời nhắc ẩn, không gửi vào chat.
+
+Helper sẽ:
+- Kiểm tra đúng database/port/datadir/version, cổng3001 đã trống, không có client khác dùng database test, ổD còn trên2GB.
+- Chỉ chấp nhận bảng InnoDB; nếu có view/routine/event/trigger thì dừng để rà soát riêng.
+- Chụp cấu trúc, số dòng và checksum của tất cả bảng, kể cả lịch sử migration.
+- Tạo file dump mới trong .cache/google-auth/backups/<timestamp_random>/, không ghi đè backup cũ. Dump chỉ dữ liệu nghiệp vụ của fixlink_payment_test, không có database mysql.
+- Kiểm tra dump hoàn tất, danh sách bảng khớp và không chứa lệnh chọn/tạo database hay lệnh DROP cấp đầu dòng.
+- Tạo database clone tên fixlink_google_restore_<timestamp_random> trên3308. Khôi phục vào clone mới rồi so sánh từng bảng với baseline; kiểm tra database test nguồn không đổi.
+- Không tạo bảng Google hoặc chạy migration. Không xóa clone, không tự sửa lỗi hay chạy lại khi lỗi.
+
+Mật khẩu chỉ nhập qua SecureString -> stdin ẩn danh vào Node và bộ nhớ connector; mysqldump nhận qua môi trường tạm riêng của tiến trình con, không qua command line, file hoặc log. Không xuất thông báo lỗi database gốc chứa dữ liệu ra màn hình; chỉ mã lỗi an toàn.
+Backup chứa dữ liệu nghiệp vụ, chỉ giữ dưới .cache đã được Git ignore. Không gửi file SQL lên chat hoặc Git.
+
+Kết quả thành công:
+GOOGLE TEST BACKUP AND RESTORE VERIFIED. Return to chat. No migration performed.
+
+Nếu STOPPED: gửi mã code/stage và số lỗi an toàn, không gửi mật khẩu hoặc dữ liệu SQL. Không reset/xóa database hoặc chạy lại tự động.
+
+Trạng thái hiện tại: helper mới được kiểm tra cú pháp JavaScript và PowerShell, chưa chạy backup/restore thực tế vì cần người dùng nhập mật khẩu3308. Thành công chỉ được xác nhận khi có result.json success=true, restoreVerified=true và sourceTestUnchanged=true.

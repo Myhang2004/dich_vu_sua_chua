@@ -1,0 +1,73 @@
+KET QUA KIEM TRA MYSQL.DB TREN BAN SAO - 04/12/2026
+
+Pham vi: chi ban sao moi D:\DATN\.cache\aria-lab\c72c718709f3.
+Chua thay doi XAMPP 3306, 3307, 3308, ban khoi phuc 3309 hoac backup goc.
+Khong chay migration. Khong bo chot an toan cua helper doi ten multi-master.info.
+
+1. Chan doan offline
+Da sao chep va xac minh hash 294 file tu backup vao thu muc ngan moi.
+Da cach ly multi-master.info CHI trong ban sao moi.
+aria_chk --check --read-only --skip-update-state --ignore-control-file:
+ - Indexfile 32247 byte; expected 24576 byte.
+ - Wrong base information on indexpage at page: 1.
+ - Got error: 176 when reading datafile.
+ - Aria table corrupted.
+File cua lan kiem tra offline khong doi hash; backup va db.frm/db.MAI/db.MAD
+cua 3309 da duoc doi chieu nguyen trang.
+
+2. Phuc hoi thu tren ban sao offline moi (khong co mysqld dung datadir nay)
+Da luu ca 3 file db.frm/db.MAI/db.MAD truoc khi thu.
+Da chay aria_chk --recover --backup, khong --force/--extend-check.
+Cong cu bao Wrong CRC tren nhieu datapage, metadata truoc sua 5 record;
+sau sua con 2 record. Exit code 0, kiem tra vat ly sau sua exit code 0.
+KHONG COI LA PHUC HOI DAY DU: chua chung minh duoc quyen cua ca 5 record cu.
+Khong ap dung ket qua nay len 3306, khong thu them bien phap sua khac tu dong.
+
+3. Duong dan Windows
+Duong dan dai nhat trong backup: 267 ky tu.
+Duong dan dai nhat tren ban sao moi: 241 ky tu.
+Node doc va hash duoc tat ca file; PowerShell 5.1 Get-FileHash tung khong
+doc duoc mot ten relay-log dai. Khong duoc hieu day la file backup bi mat.
+Helper doi ten main hien dung Get-FileHash can duoc sua co che doc duong dan
+dai va kiem thu truoc khi su dung; khong duoc bo qua doi chieu file.
+Duong dan db.MAI/db.MAD tren ban sao moi ngan, nhung van tai hien loi 176;
+do do gioi han duong dan khong giai thich het loi bang mysql.db.
+
+4. Kiem tra SQL: da co ket qua, restart chua du dieu kien ket luan
+Da lay duoc dung thong bao tu 3309: SQL 1030, Aria 176:
+Got error 176 "Read page with wrong checksum" from storage engine Aria.
+Ban sao 3310 da khoi dong va dang nhap duoc bang tai khoan cu.
+Kiem tra SQL chi doc xac nhan 39 bang nghiep vu khop baseline ve cau truc,
+so dong va checksum. Da quet duoc mysql.db (2 record), tables_priv (0),
+columns_priv (0), global_priv (8). Khong dong nghia moi quyen cu da duoc giu.
+Checksum bang he thong dung o bang thu 19: mysql.proxies_priv, checksum NULL.
+Lan chan doan sau do gap ECONNREFUSED vi 3310 khong con lang nghe; log chua
+xac dinh ly do tien trinh thoat. Da khoi dong rieng 3310, PID 16704, ready.
+Khong ket luan tat/khoi dong lai on dinh; chua hoan thanh chu ky shutdown sach.
+
+5. Kiem tra offline toan bo Aria tren mot ban sao moi, KHONG sua
+Bang chung: D:\DATN\.cache\aria-inspect\194fa0b51256\result.json.
+Da sao chep va hash 80 file bang he thong + aria_log_control sang thu muc rieng;
+khong co server nao su dung thu muc nay. Da kiem tra 24 bang Aria bang
+--check --read-only --skip-update-state --require-control-file.
+Ket qua: 20 bang exit code 0; 3 bang bao corrupted; 1 bang co canh bao.
+ - mysql.db: loi 176, sai trang index.
+ - mysql.proxies_priv: loi 176, sai trang index, kich thuoc file sai lech.
+ - mysql.tables_priv: Bitmap at page 0 has pages reserved outside of data file length.
+ - mysql.roles_mapping: usable but should be fixed; kich thuoc index/data sai lech.
+Canh bao transaction-id do thieu control file cua lan tham do truoc da duoc
+phan biet bang lan kiem tra co control file cung backup; khong tinh cac canh
+bao do la bang hong them. Khong chay --recover tren cac bang moi phat hien.
+294 file backup duoc hash lai: khong doi. 80 file copy offline khong doi sau check.
+
+6. Phuong an main va hoan tac
+Chua de xuat ap dung file da sua: so record quyen thay doi 5 -> 2.
+Can doi chieu quyen voi backup logical/nguon tin cay de xac dinh quyen thieu
+truoc khi lap phuong an main; moi ghi tren main can xac nhan rieng.
+Ban sao thu khong ghi de backup, khong ghi de ban 3309. Neu ket qua khong dat,
+giu nguyen de dieu tra, khong can hoan tac tren main vi main chua thay doi.
+Neu sau nay doi ten multi-master.info tren main: chi khi main da dung, giu
+rieng file moi neu co, khoi phuc dung file goc theo hash. Hoan tac metadata
+khong sua duoc mysql.db. Khong phuc hoi toan bo datadir len main dang chay.
+
+Tham khao cong cu: https://mariadb.com/docs/server/clients-and-utilities/aria-clients-and-utilities/aria_chk

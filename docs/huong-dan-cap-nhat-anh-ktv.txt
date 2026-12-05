@@ -1,0 +1,23 @@
+CẬP NHẬT ẢNH ĐẠI DIỆN KTV CŨ
+
+1. Chạy backend với TechnicianVetting được bật qua run-fixlink-main.ps1.
+2. Đăng nhập Admin, vào Kỹ thuật viên, mở chi tiết KTV đã được duyệt.
+3. Trong phần Ảnh đại diện, chọn Tải ảnh đại diện hoặc Thay ảnh đại diện.
+4. Chọn ảnh đúng người, định dạng JPG/PNG/WebP, tối đa 5 MB.
+5. Kiểm tra ảnh trên trang quản trị và tải lại trang Matching/chi tiết lịch hẹn.
+
+Ảnh được cập nhật qua API có xác thực Admin, ghi lịch sử và chống ghi đè
+khi ảnh đã được người khác thay đổi. Không sửa trạng thái duyệt, trạng thái
+làm việc, kỹ năng, phiên bản hồ sơ đã duyệt hoặc công thức Matching.
+Không tự thêm nhãn xác minh chuyên môn từ thao tác tải ảnh.
+
+Khách đã đăng nhập chỉ đọc được ảnh hiện tại của KTV đang hoạt động và đã
+được duyệt. Minh chứng chuyên môn vẫn chỉ chủ hồ sơ và Admin được xem.
+Ảnh hiển thị tròn 64px, cắt cover; thiếu ảnh hoặc tải lỗi thì giữ icon mặc định.
+File ảnh được lưu riêng dưới .cache/technician-vetting/private theo database;
+khi sao lưu hệ thống phải giữ cả thư mục ảnh và dữ liệu database tương ứng.
+
+Kiểm tra mã nguồn: TypeScript backend/frontend đạt, frontend build đạt,
+26 bài kiểm thử offline đạt (gồm 5 kiểm thử mới về avatar và phân quyền).
+Chưa tự tải ảnh vào tài khoản thật; không chạy migration hay cập nhật database.
+Cần kiểm tra thực tế sau khi Admin chọn ảnh; chưa xác nhận giao diện bằng ảnh chụp.

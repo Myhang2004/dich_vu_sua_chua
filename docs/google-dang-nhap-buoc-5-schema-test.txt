@@ -1,0 +1,29 @@
+FIXLINK GOOGLE - ÁP DỤNG CẤU TRÚC TRÊN DATABASE TEST
+Ngày04/12/2026
+
+Diễn tập đã được xác nhận bằng audit1796316976110_bd99e36b10:13/13 kiểm tra đạt, oldCloneTablesUnchanged=true, sourceTestUnchanged=true, main3306Connected=false. Thời gian fixture UTC đã được kiểm chứng; không tạo lại bảng trên clone.
+
+Mục tiêu bước này: tạo đúng hai bảng google_identities và google_auth_challenges trên fixlink_payment_test /127.0.0.1:3308. Chưa sửa database chính3306, chưa thêm giao diện hoặc bật Google login.
+
+Helper đã chuẩn bị:
+& "D:\DATN\scripts\run-google-test-schema.ps1"
+
+Giữ MariaDB3308 chạy, dừng riêng backend test3001 và đóng client SQL đang chọn fixlink_payment_test. Nhập mật khẩu root3308 tại lời nhắc ẩn. Không gửi mật khẩu vào chat.
+
+Runner kiểm tra:
+1. Audit diễn tập cụ thể đã đạt13 bài test và SQL đúng hash được duyệt.
+2. Danh tính database/port/datadir/version và không có client khác dùng database test; Google tables chưa tồn tại.
+3. Backup mới tại .cache/google-auth/test-schema/<timestamp_random>/, không ghi đè. Tự phục hồi vào clone mới fixlink_google_preapply_<timestamp_random> và so cấu trúc/số dòng/checksum tất cả bảng.
+4. Chỉ khi phục hồi khớp và database nguồn vẫn đúng baseline mới chạy hai CREATE TABLE đã duyệt trên fixlink_payment_test. Không UPDATE users hoặc ghi _prisma_migrations.
+5. So SHOW CREATE/cấu trúc hai bảng với clone diễn tập, xác nhận hai bảng rỗng; đối chiếu lại toàn bộ bảng cũ, gồm lịch sử migration.
+
+Không chạy Prisma migrate/dev/deploy/db push. Đây là áp dụng bản nháp đã diễn tập vào TEST, không áp dụng migration lên MAIN. Chưa thêm model vào schema Prisma hoặc tái tạo client ở bước này. Cần xử lý chuyển từ DDL thử nghiệm sang migration chính thức rõ ràng trước khi triển khai main sau này, không chạy lại migration CREATE trùng bảng test.
+
+Mật khẩu được nhập ẩn và chuyển qua stdin ẩn danh; mysqldump nhận qua môi trường tạm của riêng tiến trình con, không qua command line/file/log. Backup chứa dữ liệu nghiệp vụ, chỉ giữ dưới .cache đã được Git ignore. Runner không đọc .env, không import app, không gửi email hoặc gọi Google.
+
+Kết quả mong đợi:
+GOOGLE TEST SCHEMA COMPLETE. Return to chat. Google login remains OFF.
+
+Nếu STOPPED, giữ nguyên để chẩn đoán. DDL không rollback như transaction nên tuyệt đối không reset, tự xóa bảng hoặc chạy lại. Báo stage/code và tablesCreated, không gửi backup hoặc mật khẩu.
+
+Trạng thái: helper mới được kiểm tra cú pháp, CHƯA chạy trên database. Chờ người dùng nhập mật khẩu và thực hiện. Backend Google API và kiểm thử đăng nhập thật chưa được triển khai trong bước này; sẽ làm sau khi cấu trúc test đạt.

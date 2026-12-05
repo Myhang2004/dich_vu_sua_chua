@@ -1,4 +1,5 @@
 import cookieParser from "cookie-parser";
+import { mainVettingRouter } from './modules/technician/technician-vetting.runtime.js';
 import {incidentAiRouter} from './modules/incident-ai/incident-ai.routes.js';
 import {incidentAiAdminRouter} from './modules/incident-ai/incident-ai.admin-routes.js';
 import {paypalRouter} from './modules/payment/paypal.routes.js';
@@ -10,6 +11,7 @@ import {apiReadRateLimiter,apiWriteRateLimiter} from './middleware/api-rate-limi
 import helmet from "helmet";
 
 import { env } from "./config/env.js";
+import {financeRouter} from './modules/finance/finance.routes.js';
 import {locationRouter} from './modules/location/location.routes.js';
 import { assignmentRouter } from "./modules/assignment/assignment.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -80,6 +82,7 @@ apiRouter.get("/health", (_request, response) => {
 });
 
 apiRouter.use("/auth", authRouter);
+apiRouter.use('/finance',financeRouter);
 apiRouter.use('/incident-ai',incidentAiRouter);
 apiRouter.use('/admin/incident-ai',incidentAiAdminRouter);
 apiRouter.use('/payments/paypal',paypalRouter);
@@ -94,6 +97,7 @@ apiRouter.use("/admin/users", adminUserRouter);
 apiRouter.use("/admin/requests", adminRequestRouter);
 apiRouter.use("/skills", skillsRouter);
 apiRouter.use("/technicians", technicianRouter);
+apiRouter.use('/technician-vetting', mainVettingRouter);
 apiRouter.use("/admin/technicians", adminTechnicianRouter);
 apiRouter.use("/service-requests/:id/matches", matchingRouter);
 apiRouter.use("/admin/matching-configs", adminMatchingRouter);

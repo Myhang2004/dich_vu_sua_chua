@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:technician-vetting-test": "vite --config vite.technician-vetting-test.config.ts",
     "dev:main-otp": "vite --config vite.otp-main.config.ts",
     "dev:google-test": "vite --config vite.google-test.config.ts",
     "dev:google-main": "vite --config vite.google-main.config.ts",

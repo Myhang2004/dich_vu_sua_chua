@@ -1,0 +1,70 @@
+FIXLINK – ĐĂNG KÝ VÀ ĐĂNG NHẬP GOOGLE
+Bước 1: khảo sát source và chuẩn bị OAuth Client ID
+Ngày: 03/12/2026
+
+1. Kết quả rà soát
+
+Source hiện chưa có Google Identity Services, API xác minh Google hoặc thư viện google-auth-library. User có email duy nhất, passwordHash bắt buộc, emailVerifiedAt nullable, trạng thái tài khoản và tokenVersion. Luồng đăng ký hiện cấp phiên ngay, chưa yêu cầu xác minh email trước khi đăng nhập. OTP đang triển khai chỉ dành cho đặt lại mật khẩu.
+
+Session được tạo tập trung trong auth.service.ts: access token, refresh token lưu hash và cookie theo cấu hình hiện có. Frontend AuthContext.tsx giữ user/access token và khôi phục phiên bằng refresh. Đây là các thành phần sẽ được tái sử dụng, không tạo cơ chế session riêng cho Google.
+
+Bước 1 chỉ đọc source và ghi tài liệu này. Không đọc .env, không kết nối database, không thay đổi route đăng nhập hiện tại, không cài package hoặc chạy migration. Git trước khảo sát sạch, commit hiện tại c59d83f.
+
+2. Phương án dự kiến
+
+Dùng nút Sign in with Google của Google Identity Services, chế độ popup/callback. Frontend gửi ID token về backend; backend dùng thư viện xác minh Google, kiểm tra chữ ký, issuer, audience đúng client đã cấu hình, expiry, nonce và email_verified. Không chỉ decode JWT hoặc tin email/role frontend gửi.
+
+Chỉ tạo tài khoản CUSTOMER qua Google. ADMIN/TECHNICIAN hiện có không được tự liên kết hoặc chuyển vai trò qua nút này. Tài khoản bị khóa/ngừng hoạt động vẫn không được cấp phiên Google.
+
+Dùng Google sub làm định danh liên kết lâu dài; email chỉ để đối chiếu và hiển thị. Email trùng tài khoản FixLink chưa liên kết phải xác minh quyền sở hữu tài khoản FixLink và đồng ý liên kết trước. Ưu tiên xác thực lại mật khẩu để triển khai luồng đầu tiên; nếu bổ sung OTP liên kết thì dùng challenge/purpose riêng, không dùng lại resetToken hoặc OTP đặt lại mật khẩu.
+
+Google xác minh email không phải luôn là bằng chứng sở hữu hiện tại với email bên thứ ba. Theo tài liệu Google, Gmail hoặc email_verified=true kèm hosted domain hd là trường hợp Google có thẩm quyền về email. Email không phải Gmail và không có hd cần bước xác minh bổ sung trước khi tin quyền sở hữu. Không suy luận Workspace chỉ từ đuôi email.
+
+Tài khoản Google mới vẫn phải bổ sung số điện thoại/địa chỉ khi đặt dịch vụ. passwordHash hiện bắt buộc nên cần chọn phương án tương thích trước migration: ưu tiên hash mật khẩu ngẫu nhiên không cung cấp cho người dùng, cho phép người sở hữu email đặt mật khẩu qua OTP hiện có nếu muốn. Không lưu mật khẩu Google hoặc dùng sub làm mật khẩu.
+
+Mỗi yêu cầu đăng nhập/liên kết có challenge ngắn hạn, cookie ràng buộc trình duyệt, nonce và kiểm tra Origin/CSRF, tiêu thụ một lần. Không lưu Google ID token trong localStorage, log, URL hoặc database. Việc xác minh Google/gửi mail nằm ngoài Prisma transaction; lưu identity và cấp phiên dùng transaction ngắn, kiểm soát unique/concurrency.
+
+3. Database cần thiết kế trước khi áp dụng
+
+Dự kiến thêm bảng liên kết Google với user_id, google_subject duy nhất và thời điểm liên kết/đăng nhập. Cần ràng buộc một tài khoản Google không liên kết đồng thời với hai user; giai đoạn đầu mỗi user chỉ có một Google identity. Không tự đổi email, passwordHash, role hoặc tokenVersion của tài khoản cũ khi phát hiện trùng email.
+
+Cần nơi lưu challenge đăng nhập/liên kết và xác minh đăng ký, gồm purpose, digest, hạn dùng, số lần sai và trạng thái tiêu thụ. Thiết kế chính xác và SQL sẽ được trình bày trước khi chạy. Chưa tạo model hoặc migration trong Bước 1.
+
+Xác minh đăng ký email/mật khẩu là hạng mục riêng: không dùng chung mã OTP/grant với quên mật khẩu; áp dụng cho đăng ký mới khi được bật, không tự khóa các tài khoản cũ chưa có emailVerifiedAt. Google xác minh hợp lệ không cần gửi OTP mỗi lần đăng nhập.
+
+4. Trình tự triển khai
+
+Bước 1 (hiện tại): khảo sát, tạo Client ID Google cho môi trường test và chốt luồng.
+Bước 2: thiết kế SQL/Prisma và API trên 3308, cờ mặc định tắt; kiểm thử xác minh token, trùng tài khoản, CSRF/nonce và chống liên kết sai.
+Bước 3: thêm nút Google ở đăng nhập/đăng ký khách hàng và luồng liên kết. Kiểm thử Google thật trên backend 3001/frontend 5174 với cấu hình riêng. Không gắn nút vào hồ sơ đăng ký KTV trong giai đoạn đầu.
+Bước 4: bổ sung xác minh email cho đăng ký mật khẩu mới bằng OTP đúng purpose; kiểm tra đăng nhập/khôi phục hiện có không bị ảnh hưởng.
+Bước 5: sau khi các bước test đạt, mới backup/diễn tập và xin xác nhận áp dụng main 3306. Không tự thay đổi .env chính, schema hoặc dữ liệu main ở giai đoạn test.
+
+5. Chuẩn bị Google Client ID
+
+Mở https://console.cloud.google.com/ và tạo/chọn project cho FixLink Login. Vào Google Auth Platform, hoàn thiện Branding (tên ứng dụng, email hỗ trợ/liên hệ); chọn Audience phù hợp. Nếu thử bằng các Gmail bên ngoài tổ chức, dùng External và thêm tài khoản thử khi giao diện yêu cầu Test users.
+
+Vào Clients -> Create client -> Web application. Đặt tên FixLink Web Test. Trong Authorized JavaScript origins, thêm:
+http://localhost
+http://localhost:5174
+http://127.0.0.1
+http://127.0.0.1:5174
+
+Dùng popup JavaScript callback nên chưa cấu hình redirect URI cho backend. Không tự dùng URL webhook PayPal hoặc ngrok làm callback Google. Chưa thêm origin main 5173 ở bước test.
+
+Sau khi tạo, lấy Client ID dạng ...apps.googleusercontent.com. Client ID là định danh công khai, không phải Client Secret. Luồng GIS ID-token popup dự kiến không cần Client Secret; không gửi mật khẩu, token hoặc file credentials JSON vào chat. Cấu hình test riêng sẽ được chuẩn bị sau khi có Client ID; không sửa .env chính lúc này.
+
+6. Tài liệu chính thức đã đối chiếu
+
+Google Identity Services setup:
+https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid
+Xác minh ID token và quy tắc định danh/liên kết:
+https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+JavaScript API và nonce/callback:
+https://developers.google.com/identity/gsi/web/reference/js-reference
+
+Ngày 03/12/2026: người dùng xác nhận đã tạo OAuth Client ID:
+226108373511-4jv8r6l837jnnfoo8bv4v5703r21dt4n.apps.googleusercontent.com
+Đây là định danh công khai, không phải Client Secret. Chỉ dành cho cấu hình test trong bước tiếp theo; chưa cấu hình môi trường chính.
+Chưa kiểm chứng loại Web application, Authorized JavaScript origins hoặc đăng nhập Google thực tế. Cần đối chiếu origin 5174 trên Console trước khi thử qua trình duyệt.
+Chưa gọi Google đăng nhập thật, chưa cài dependency, chưa tạo bảng/migration hoặc thay đổi luồng đăng nhập. Database chính 3306 và .env chính chưa được thay đổi ở bước chuẩn bị này.

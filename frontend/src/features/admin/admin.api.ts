@@ -10,7 +10,7 @@ export interface AdminDashboardData {
 }
 export async function getAdminDashboard(){return(await http.get<ApiSuccess<AdminDashboardData>>('/admin/dashboard')).data.data}
 export type TechnicianApprovalStatus='PENDING'|'APPROVED'|'REJECTED'
-export interface AdminTechnician{ id:string;userId:string;bio:string|null;experienceYears:number;approvalStatus:TechnicianApprovalStatus;workingStatus:string;serviceRadiusKm:string;averageRating:string;reviewCount:number;completedJobCount:number;createdAt:string;user:{fullName:string;email:string;phone:string|null;status:string};skills:Array<{proficiencyLevel:string;experienceYears:number;isVerified:boolean;skill:{id:string;name:string}}> }
+export interface AdminTechnician{ id:string;userId:string;bio:string|null;experienceYears:number;approvalStatus:TechnicianApprovalStatus;workingStatus:string;serviceRadiusKm:string;averageRating:string;reviewCount:number;completedJobCount:number;createdAt:string;user:{avatarUrl:string|null;fullName:string;email:string;phone:string|null;status:string};skills:Array<{proficiencyLevel:string;experienceYears:number;isVerified:boolean;skill:{id:string;name:string}}> }
 export interface TechnicianListData{items:AdminTechnician[];pagination:{page:number;pageSize:number;total:number;totalPages:number}}
 export async function listAdminTechnicians(params:{search?:string;status?:TechnicianApprovalStatus;page:number;pageSize:number}){return(await http.get<ApiSuccess<TechnicianListData>>('/admin/technicians',{params})).data.data}
 export async function updateTechnicianApproval(userId:string,status:'APPROVED'|'REJECTED'){return(await http.patch<ApiSuccess<AdminTechnician>>(`/admin/technicians/${userId}/approval`,{status})).data.data}

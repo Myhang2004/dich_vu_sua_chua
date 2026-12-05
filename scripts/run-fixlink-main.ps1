@@ -1,6 +1,7 @@
 param(
  [switch]$CheckOnly,
  [switch]$GoogleLogin,
+ [switch]$TechnicianVetting,
  [string]$GoogleClientId='226108373511-4jv8r6l837jnnfoo8bv4v5703r21dt4n.apps.googleusercontent.com',
  [ValidateSet('http://localhost:5173','http://127.0.0.1:5173')][string]$GoogleFrontendOrigin='http://localhost:5173'
 )
@@ -35,6 +36,7 @@ try{
  $start.EnvironmentVariables['PASSWORD_RESET_OTP_TEST_ENABLED']='false'
  $start.EnvironmentVariables['GOOGLE_AUTH_TEST_ENABLED']='false'
  $start.EnvironmentVariables['GOOGLE_AUTH_MAIN_ENABLED']='false'
+ $start.EnvironmentVariables['TECHNICIAN_VETTING_MAIN_ENABLED']=if($TechnicianVetting){'true'}else{'false'}
  if($GoogleLogin){
   $start.EnvironmentVariables['GOOGLE_AUTH_MAIN_ENABLED']='true'
   $start.EnvironmentVariables['GOOGLE_AUTH_CLIENT_ID']=$GoogleClientId

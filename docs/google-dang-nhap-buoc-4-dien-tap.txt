@@ -1,0 +1,35 @@
+FIXLINK GOOGLE - DIỄN TẬP CẤU TRÚC TRÊN CLONE3308
+
+Đã kiểm chứng audit backup1796316363130_3e9a16b85e: success=true, 36 bảng phục hồi khớp, sourceTestUnchanged=true, main3306Connected=false. SHA256 backup: 76340b21a044d679e6b58da5ef6b0f6e389e1e845048b0062b337890aff5867f.
+
+Mục tiêu ghi duy nhất: fixlink_google_restore_1796316363130_3e9a16b85e trên127.0.0.1:3308. Đây là clone mới ở bước backup. Không tạo bảng Google trên fixlink_payment_test trong bước này.
+
+Helper PowerShell:
+& "D:\DATN\scripts\run-google-schema-rehearsal.ps1"
+
+Giữ MariaDB3308 hoạt động, không mở backend hoặc SQL client trỏ vào clone. Nhập mật khẩu root3308 tại lời nhắc ẩn. Không gửi mật khẩu vào chat.
+
+Trước mỗi giai đoạn ghi, runner xác minh database/port/datadir/version. So baseline của clone với manifest backup, kiểm tra hash backup và hash SQL đã duyệt. Nếu clone khác baseline, bảng đã tồn tại hoặc backup/SQL thay đổi thì dừng; không tự sửa hoặc bỏ qua.
+
+SQL thực hiện trên clone: hai CREATE TABLE trong backend/prisma/drafts/google-auth.sql. Không ghi _prisma_migrations, không chạy prisma migrate/db push, không sửa schema Prisma chính. DDL MariaDB không rollback được nên nếu lỗi giữa hai bảng, phải giữ nguyên để chẩn đoán, không chạy lại.
+
+Các kiểm tra gồm: InnoDB/collation, FK về users của clone; UNIQUE subject và user; UNIQUE browser/nonce; CHECK tối đa5 lần sai; dữ liệu bắt buộc theo purpose; hạn challenge; rollback identity/challenge; bốn cập nhật đồng thời chỉ một bên chiếm challenge. Mọi fixture rollback, riêng một challenge tổng hợp được tạo để kiểm tra cập nhật đồng thời sẽ được xóa bằng đúng UUID đó. Không sửa/xóa người dùng có sẵn.
+So sánh lại toàn bộ36 bảng cũ của clone và snapshot source test trước/sau. Hai bảng Google giữ rỗng sau kiểm thử. Không kết nối3306/3307, không đọc .env, không gọi Google, không gửi email.
+
+Đây chỉ là kiểm thử cấu trúc SQL và thao tác claim có điều kiện. Chưa phải kiểm thử API Google, phát hành session hay xác minh chữ ký thật. Các phần đó làm sau khi diễn tập đạt.
+
+Kết quả mong đợi:
+GOOGLE SCHEMA REHEARSAL COMPLETE. Return to chat. Test source and main unchanged.
+
+Trạng thái hiện tại: mới chuẩn bị helper và kiểm tra cú pháp. Chưa thực hiện DDL/kiểm thử database ở bước này. Người dùng cần chạy helper nhập mật khẩu để thực hiện. Nếu STOPPED, dừng và gửi result stage/code; không reset/migrate hoặc chạy lại.
+
+CẬP NHẬT SAU LẦN CHẠY1796316681029_163e8e7c58
+Hai bảng đã được tạo trên clone và9 kiểm tra đầu đạt. Helper dừng tại bài expired challenge. Rollback nằm trong finally của bài test, nhưng trạng thái bảng rỗng phải được kiểm chứng lại trước khi tiếp tục.
+Nguyên nhân được tái hiện offline: text query encoder của connector dùng Date.getHours/getFullYear theo múi giờ Node, trong khi bài test so với UTC_TIMESTAMP. Ví dụ2026-12-03T00:00:00Z trở thành literal07:00:00 trên máy UTC+7 dù connection timezone được đặtUTC. Đây là lỗi helper, chưa có API Google đang chạy.
+Đã bổ sung google-test-time.mjs để gửi chuỗi DATETIME UTC rõ ràng và regression test ở3 múi giờ; không sửa timezone toàn cục hoặc nghiệp vụ hiện có.
+
+Lệnh tiếp tục riêng, KHÔNG chạy lại chế độ initial:
+& "D:\DATN\scripts\run-google-schema-rehearsal.ps1" -Mode continueConstraints
+
+Chế độ này chỉ dùng đúng clone và audit lỗi đã nêu, xác nhận backup/hash SQL/baseline36 bảng cũ và hai bảng Google đều rỗng. Không thực hiện CREATE/ALTER/DROP, không chạy migration. Chỉ kiểm thử lại constraints/rollback/conditional claim trên hai bảng có sẵn; kiểm tra độ lệch đồng hồ bằng SELECT trước khi test thời gian. Nếu preflight khác dự kiến thì dừng, không tự dọn dữ liệu.
+Chưa xác nhận kiểm thử database tiếp tục đã thành công; chờ người dùng chạy lệnh và gửi result.

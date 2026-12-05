@@ -1,0 +1,44 @@
+FIXLINK - GOOGLE LOGIN: KẾT QUẢ TRÊN MÔI TRƯỜNG TEST
+Ngày ghi nhận: 04/12/2026
+
+1. Phạm vi
+Database fixlink_payment_test tại 127.0.0.1:3308; backend 3001;
+frontend http://127.0.0.1:5174, cấu hình vite.google-test.config.ts.
+Chưa triển khai Google login lên database chính 3306.
+
+2. Bằng chứng kiểm thử tích hợp
+Audit: .cache/google-auth/integration/1796318591964_2edc07fcb6/result.json
+success=true, stage=COMPLETE, 13 bài kiểm tra đạt.
+main3306Connected=false; existingRowsAndSchemasUnchanged=true;
+syntheticFixturesRemoved=true. Provider của integration là STUB_ONLY.
+
+3. Người dùng đã xác nhận kiểm thử Google thật
+- Tạo được tài khoản khách hàng mới bằng Google.
+- Đăng xuất rồi đăng nhập lại vào đúng tài khoản cũ.
+- Gmail trùng tài khoản FixLink hiện có: phải nhập mật khẩu FixLink
+  và đồng ý liên kết, sau đó đăng nhập vào đúng tài khoản đã có.
+Các mục này là kết quả người dùng báo, không phải đối chiếu database
+hoặc log Google do trợ lý tự thực hiện.
+
+4. Kiểm thử hủy Google và giữ đăng nhập bằng mật khẩu - người dùng đã xác nhận đạt
+Dùng tài khoản test đã có mật khẩu FixLink (ví dụ tài khoản vừa liên kết).
+Đăng xuất, vào /login, chọn Tiếp tục với Google và mở cửa sổ chọn tài khoản.
+Đóng cửa sổ Google trước khi chọn tài khoản/xác nhận. Trong hộp thoại
+FixLink chọn Quay lại đăng nhập bằng mật khẩu (hoặc dấu đóng).
+Nhập email và mật khẩu FixLink hiện tại vào form đăng nhập thông thường.
+Mong đợi: không tự đăng nhập khi hủy; form mật khẩu dùng được; đăng nhập
+thành công vào đúng tài khoản. Không nhập mật khẩu Google vào form FixLink.
+Không dùng tài khoản chỉ mới tạo bằng Google để thử mật khẩu chưa từng đặt.
+
+Rà soát source: close() vô hiệu hóa callback cũ bằng attempt counter,
+xóa challenge khỏi bộ nhớ và đóng modal; không gọi /google/link hoặc
+đổi mật khẩu khi hủy. Trường hợp đã gửi yêu cầu xác minh thì nút đóng
+bị khóa cho đến khi nhận kết quả; không thể coi đóng trình duyệt lúc đó
+là hủy một xác thực đã được backend tiếp nhận.
+
+5. Giới hạn
+Không đọc .env, không lưu email/mật khẩu/token vào tài liệu này.
+Không chạy migration, không dừng dịch vụ, không thay đổi database 3306.
+Người dùng đã báo vẫn đăng nhập bằng mật khẩu được sau khi hủy Google.
+Chưa xác nhận sẵn sàng triển khai bản chính; cần sao lưu, diễn tập SQL và
+rà soát cấu hình cho bản chính riêng trước khi áp dụng.

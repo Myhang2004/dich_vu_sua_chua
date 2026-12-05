@@ -133,7 +133,7 @@ export async function listTechniciansForAdmin(query: AdminListTechniciansQuery) 
       where, skip, take: query.pageSize, orderBy: [{ approvalStatus: "asc" }, { createdAt: "desc" }],
       select: {
         ...profileSelect,
-        user: { select: { fullName: true, email: true, phone: true, status: true } },
+        user: { select: { fullName: true, email: true, phone: true, avatarUrl: true, status: true } },
         skills: { select: { proficiencyLevel: true, experienceYears: true, isVerified: true, skill: { select: { id: true, name: true } } }, orderBy: { skill: { name: "asc" } } },
       },
     }),

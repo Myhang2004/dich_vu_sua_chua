@@ -13,7 +13,8 @@ import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordRecoveryP
 import { OtpRecoveryPage } from './pages/OtpRecoveryPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { TechnicianEntryPage } from './pages/TechnicianEntryPage'
-import { AdminDashboardPage } from './pages/AdminDashboardPage'
+import { AdminDashboardPage as ExistingAdminDashboardPage } from './pages/AdminDashboardPage'
+import {AdminFinancePage} from './pages/AdminFinancePage'
 import {AdminAiPage} from './pages/AdminAiPage'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { AdminTechniciansPage } from './pages/AdminTechniciansPage'
@@ -23,12 +24,16 @@ import { AdminUserDetailPage } from './pages/AdminUserDetailPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminRequestsPage } from './pages/AdminRequestsPage'
 import { AdminRequestDetailPage } from './pages/AdminRequestDetailPage'
+import { TechnicianVettingTestPage } from './pages/TechnicianVettingTestPage'
+import { vettingTestEnabled } from './features/technician/technician-vetting.api'
 
 function homeForRole(role?: string) { if (role === 'ADMIN') return '/admin'; return '/app' }
 function StartRoute() { const { user } = useAuth(); return <Navigate to={user ? homeForRole(user.role) : '/login'} replace /> }
-function RoleDashboard() { const { user } = useAuth(); return user?.role === 'TECHNICIAN' ? <TechnicianEntryPage /> : <DashboardPage /> }
+function RoleDashboard() { const { user } = useAuth(); return user?.role === 'TECHNICIAN' ? (vettingTestEnabled ? <TechnicianVettingTestPage /> : <TechnicianEntryPage />) : <DashboardPage /> }
+function AdminDashboardPage() { return vettingTestEnabled ? <TechnicianVettingTestPage/> : <ExistingAdminDashboardPage/> }
 export default function App() {
   return <Routes>
+    <Route element={<RoleRoute allowedRoles={['ADMIN']} />}><Route path="/admin/finance" element={<AdminFinancePage/>}/></Route>
     <Route path="/" element={<StartRoute />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/forgot-password" element={import.meta.env.VITE_PASSWORD_RESET_OTP_ENABLED === 'true' ? <OtpRecoveryPage /> : <ForgotPasswordPage />} />

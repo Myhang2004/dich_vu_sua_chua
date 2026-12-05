@@ -8,12 +8,12 @@ import {AssignmentPolicyModal} from './AssignmentAdminPanel'
 import {DispatchNotifications} from './DispatchNotifications'
 import styles from './AdminLayout.module.scss'
 
-export function AdminLayout({active,children}:{active:'overview'|'requests'|'users'|'technicians'|'catalog'|'ai';children:ReactNode}){
+export function AdminLayout({active,children}:{active:'overview'|'requests'|'users'|'technicians'|'catalog'|'ai'|'finance';children:ReactNode}){
   const {user,signOut}=useAuth();const navigate=useNavigate()
   const [settingsOpen,setSettingsOpen]=useState(false),[aiAvailable,setAiAvailable]=useState(false)
   useEffect(()=>{const controller=new AbortController();void getAdminAiSettings(controller.signal).then(()=>{if(!controller.signal.aborted)setAiAvailable(true)}).catch(()=>{});return()=>controller.abort()},[])
   const logout=async()=>{await signOut();navigate('/login',{replace:true})}
-  const modules=[{icon:<AppstoreOutlined/>,title:'Tổng quan',path:'/admin',key:'overview'},{icon:<FileSearchOutlined/>,title:'Yêu cầu',path:'/admin/requests',key:'requests'},{icon:<TeamOutlined/>,title:'Người dùng',path:'/admin/users',key:'users'},{icon:<ToolOutlined/>,title:'Kỹ thuật viên',path:'/admin/technicians',key:'technicians'},{icon:<UnorderedListOutlined/>,title:'Dịch vụ',path:'/admin/catalog',key:'catalog'},...(aiAvailable||active==='ai'?[{icon:<SettingOutlined/>,title:'Quản lý AI',path:'/admin/ai',key:'ai'}]:[])]
+  const modules=[{icon:<AppstoreOutlined/>,title:'Tổng quan',path:'/admin',key:'overview'},{icon:<FileSearchOutlined/>,title:'Yêu cầu',path:'/admin/requests',key:'requests'},{icon:<TeamOutlined/>,title:'Người dùng',path:'/admin/users',key:'users'},{icon:<ToolOutlined/>,title:'Kỹ thuật viên',path:'/admin/technicians',key:'technicians'},{icon:<UnorderedListOutlined/>,title:'Dịch vụ',path:'/admin/catalog',key:'catalog'},{icon:<UnorderedListOutlined/>,title:'Thống kê tài chính',path:'/admin/finance',key:'finance'},...(aiAvailable||active==='ai'?[{icon:<SettingOutlined/>,title:'Quản lý AI',path:'/admin/ai',key:'ai'}]:[])]
   return <div className={styles.page}>
     <header className={styles.header}><div className={styles.headerInner}>
       <Link to="/admin" className={styles.brand}><span><SafetyCertificateOutlined/></span>FixLink Admin</Link>
