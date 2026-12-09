@@ -1,5 +1,8 @@
+import {CustomerAvatar,CustomerAvatarUpload} from '../components/CustomerAvatar'
+import type {ApiSuccess} from '../types/api'
+import {http} from '../api/http'
 import {ArrowRightOutlined,CalendarOutlined,CheckCircleOutlined,ClockCircleOutlined,CreditCardOutlined,DownOutlined,EnvironmentOutlined,FileSearchOutlined,FileTextOutlined,LogoutOutlined,PlusOutlined,SafetyCertificateOutlined,UserOutlined,ToolOutlined} from '@ant-design/icons'
-import {Alert,App,Avatar,Button,Dropdown,Spin,Tag} from 'antd'
+import {Alert,App,Button,Dropdown,Modal,Spin,Tag} from 'antd'
 import {useEffect,useMemo,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {apiErrorMessage} from '../api/http'
@@ -27,6 +30,9 @@ function Sparkles(){return <svg width="24" height="24" viewBox="0 0 24 24" fill=
 
 export function DashboardPage(){
   const {user,signOut}=useAuth()
+  const [avatarUrl,setAvatarUrl]=useState<string|null>(null)
+  const [editingAvatar,setEditingAvatar]=useState(false)
+  useEffect(()=>{let active=true;void http.get<ApiSuccess<{avatarUrl:string|null}>>('/customer-portraits/me').then(({data})=>{if(active)setAvatarUrl(data.data.avatarUrl)}).catch(()=>{});return()=>{active=false}},[])
   const navigate=useNavigate()
   const {message}=App.useApp()
   const [requests,setRequests]=useState<ServiceRequest[]>([])
@@ -53,11 +59,15 @@ export function DashboardPage(){
   const showTasks=()=>{chooseFilter('attention');document.getElementById('requests')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'})}
 
   return <div className={styles.page}>
+    <Modal title="Ảnh đại diện của bạn" open={editingAvatar} onCancel={()=>setEditingAvatar(false)} footer={null}>
+      <div style={{display:'flex',alignItems:'center',gap:20,margin:'24px 0'}}><CustomerAvatar avatarUrl={avatarUrl} name={user?.fullName??''} size={80}/><CustomerAvatarUpload onSaved={setAvatarUrl}/></div>
+      <p>JPG, PNG hoặc WebP · Tối đa 5 MB.</p>
+    </Modal>
     <header className={styles.header}><div className={styles.headerInner}>
       <a className={styles.brand} href="/app" aria-label="FixLink - Trang tổng quan"><span><ToolOutlined/></span><b>FixLink</b></a>
       <nav aria-label="Điều hướng chính"><a className={styles.active} href="/app" aria-current="page">Tổng quan</a><a href="#requests">Yêu cầu của bạn</a></nav>
       <DispatchNotifications bell/>
-      <Dropdown trigger={['click']} menu={{items:[{key:'logout',label:'Đăng xuất',icon:<LogoutOutlined/>,onClick:logout}]}}><button className={styles.user} type="button" aria-label="Tài khoản của bạn"><Avatar className={styles.avatar}>{user?.fullName.charAt(0).toUpperCase()}</Avatar><span><strong>{user?.fullName}</strong><small>Khách hàng</small></span><DownOutlined className={styles.chevron}/></button></Dropdown>
+      <Dropdown trigger={['click']} menu={{items:[{key:'portrait',label:'Thay ảnh đại diện',icon:<UserOutlined/>,onClick:()=>setEditingAvatar(true)},{key:'logout',label:'Đăng xuất',icon:<LogoutOutlined/>,onClick:logout}]}}><button className={styles.user} type="button" aria-label="Tài khoản của bạn"><CustomerAvatar avatarUrl={avatarUrl} name={user?.fullName??''} size={40}/><span><strong>{user?.fullName}</strong><small>Khách hàng</small></span><DownOutlined className={styles.chevron}/></button></Dropdown>
     </div></header>
     <main>
       <section className={styles.hero}>

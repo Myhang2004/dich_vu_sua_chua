@@ -38,7 +38,14 @@ async function profileByUser(userId: string) {
   return profile;
 }
 
-export async function getMyProfile(userId: string) { return api(await profileByUser(userId)); }
+export async function getMyProfile(userId: string) {
+  const profile = await prisma.technicianProfile.findUnique({
+    where: { userId: BigInt(userId) },
+    select: { ...profileSelect, user: { select: { avatarUrl: true } } },
+  });
+  if (!profile) throw new AppError(404, "TECHNICIAN_PROFILE_NOT_FOUND", "Hồ sơ kỹ thuật viên chưa được tạo");
+  return api(profile);
+}
 
 export async function updateMyProfile(userId: string, input: UpdateTechnicianProfileInput) {
   const existing = await prisma.technicianProfile.findUnique({ where: { userId: BigInt(userId) } });

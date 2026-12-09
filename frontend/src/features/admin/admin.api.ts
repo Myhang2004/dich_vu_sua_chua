@@ -18,7 +18,7 @@ export interface AdminTechnicianDetail extends AdminTechnician{user:AdminTechnic
 export async function getAdminTechnician(userId:string){return(await http.get<ApiSuccess<AdminTechnicianDetail>>(`/admin/technicians/${userId}`)).data.data}
 export async function updateTechnicianAccountStatus(userId:string,status:'ACTIVE'|'BLOCKED'){return(await http.patch<ApiSuccess<AdminTechnician['user']>>(`/admin/technicians/${userId}/account-status`,{status})).data.data}
 export type CustomerAccountStatus='ACTIVE'|'BLOCKED'|'INACTIVE'
-export interface AdminCustomer{id:string;fullName:string;email:string;phone:string|null;status:CustomerAccountStatus;emailVerifiedAt:string|null;lastLoginAt:string|null;createdAt:string;latestRequestStatus:string|null;_count:{serviceRequests:number}}
+export interface AdminCustomer{avatarUrl:string|null;id:string;fullName:string;email:string;phone:string|null;status:CustomerAccountStatus;emailVerifiedAt:string|null;lastLoginAt:string|null;createdAt:string;latestRequestStatus:string|null;_count:{serviceRequests:number}}
 export interface CustomerListData{items:AdminCustomer[];pagination:{page:number;pageSize:number;total:number;totalPages:number}}
 export async function listAdminCustomers(params:{search?:string;status?:CustomerAccountStatus;page:number;pageSize:number}){return(await http.get<ApiSuccess<CustomerListData>>('/admin/users',{params})).data.data}
 export async function updateCustomerAccountStatus(userId:string,status:'ACTIVE'|'BLOCKED'){return(await http.patch<ApiSuccess<AdminCustomer>>(`/admin/users/${userId}/account-status`,{status})).data.data}

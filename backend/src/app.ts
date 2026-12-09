@@ -1,4 +1,5 @@
 import cookieParser from "cookie-parser";
+import { customerPortraitRouter } from './modules/admin-user/customer-portrait.routes.js';
 import { mainVettingRouter } from './modules/technician/technician-vetting.runtime.js';
 import {incidentAiRouter} from './modules/incident-ai/incident-ai.routes.js';
 import {incidentAiAdminRouter} from './modules/incident-ai/incident-ai.admin-routes.js';
@@ -94,6 +95,7 @@ apiRouter.use("/catalog", catalogRouter);
 apiRouter.use("/admin/catalog", adminCatalogRouter);
 apiRouter.use("/admin/dashboard", adminDashboardRouter);
 apiRouter.use("/admin/users", adminUserRouter);
+apiRouter.use('/customer-portraits', customerPortraitRouter);
 apiRouter.use("/admin/requests", adminRequestRouter);
 apiRouter.use("/skills", skillsRouter);
 apiRouter.use("/technicians", technicianRouter);

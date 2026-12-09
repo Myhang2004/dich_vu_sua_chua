@@ -1,3 +1,4 @@
+import {CustomerAvatar,CustomerAvatarUpload} from '../components/CustomerAvatar'
 import {ArrowLeftOutlined,CheckCircleOutlined,ClockCircleOutlined,CloseCircleOutlined,EyeOutlined,FileTextOutlined,MailOutlined,PhoneOutlined,RightOutlined,StarOutlined} from '@ant-design/icons'
 import {Alert,Button,Empty,Modal,Spin,Tag} from 'antd'
 import {useEffect,useState} from 'react'
@@ -33,7 +34,8 @@ export function AdminUserDetailPage(){
   return <AdminLayout active="users">
     <div className={styles.intro}><button onClick={()=>navigate('/admin/users')}><ArrowLeftOutlined/> Người dùng <span>/ Chi tiết khách hàng</span></button><h1>Chi tiết khách hàng</h1></div>
     <section className={styles.profile} aria-label="Thông tin tài khoản khách hàng">
-      <div className={styles.identity}><span className={styles.avatar}>{data.fullName.trim().charAt(0).toUpperCase()}</span><div className={styles.contact}><h2>{data.fullName}</h2><a href={'mailto:'+data.email} title={data.email}><MailOutlined/><span>{data.email}</span></a>{data.phone&&<a href={'tel:'+data.phone}><PhoneOutlined/><span>{data.phone}</span></a>}</div><Tag color={account.color}>{account.label}</Tag></div>
+      <div className={styles.identity}><CustomerAvatar avatarUrl={data.avatarUrl} name={data.fullName} size={80}/><div className={styles.contact}><h2>{data.fullName}</h2><a href={'mailto:'+data.email} title={data.email}><MailOutlined/><span>{data.email}</span></a>{data.phone&&<a href={'tel:'+data.phone}><PhoneOutlined/><span>{data.phone}</span></a>}</div><Tag color={account.color}>{account.label}</Tag></div>
+      <CustomerAvatarUpload owner={data.id} onSaved={avatarUrl=>setData(current=>current?{...current,avatarUrl}:current)}/><p>JPG, PNG hoặc WebP · Tối đa 5 MB.</p>
       <dl className={styles.accountInfo}><div><dt>Ngày tham gia</dt><dd>{date(data.createdAt)}</dd></div><div><dt>Đăng nhập gần nhất</dt><dd>{data.lastLoginAt?<><span>{date(data.lastLoginAt)}</span><small>{time(data.lastLoginAt)}</small></>:'Chưa đăng nhập'}</dd></div><div><dt>Xác thực email</dt><dd className={data.emailVerifiedAt?styles.verified:styles.unverified} title={data.emailVerifiedAt?date(data.emailVerifiedAt)+' '+time(data.emailVerifiedAt):undefined}>{data.emailVerifiedAt?'Đã xác nhận':'Chưa xác nhận'}</dd></div></dl>
     </section>
     <section className={styles.stats} aria-label="Thống kê hoạt động khách hàng">{stats.map(item=><article key={item.label}><span className={styles[item.tone]}>{item.icon}</span><strong>{item.value}</strong><p>{item.label}</p></article>)}</section>

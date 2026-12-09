@@ -29,6 +29,7 @@ frontend/coverage/
 backend/coverage/
 
 # Runtime files
+backend/private-uploads/
 *.log
 logs/
 /uploads/
@@ -56,3 +57,4 @@ desktop.ini
 
 # Report diagrams kept locally
 /docs/figures/
+/docs/video/

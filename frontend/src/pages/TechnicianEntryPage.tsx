@@ -15,7 +15,7 @@ export function TechnicianEntryPage(){
  const{user,signOut}=useAuth();const{message}=App.useApp();const navigate=useNavigate();const[profile,setProfile]=useState<TechnicianProfile>();const[loading,setLoading]=useState(true)
  useEffect(()=>{getMyTechnicianProfile().then(setProfile).catch(error=>message.error(apiErrorMessage(error))).finally(()=>setLoading(false))},[message])
  if(loading||vettingEnabled===undefined)return <div className={styles.loading}><Spin size="large"/></div>
- if(profile?.approvalStatus==='APPROVED')return <TechnicianDashboardPage/>
+ if(profile?.approvalStatus==='APPROVED')return <TechnicianDashboardPage avatarUrl={profile.user?.avatarUrl}/>
  const rejected=profile?.approvalStatus==='REJECTED'
  const logout=async()=>{await signOut();navigate('/login',{replace:true})}
  if(vettingEnabled)return <div className={styles.page}><header><a href="/app"><b>FixLink</b></a><Button onClick={logout}>Đăng xuất</Button></header><main><TechnicianVettingPanel/></main></div>

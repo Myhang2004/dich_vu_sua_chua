@@ -7,7 +7,7 @@ function api(value:unknown):any{if(typeof value==="bigint")return value.toString
 
 export async function listCustomersForAdmin(query:AdminListUsersQuery){
  const search=query.search?.trim();const where:Prisma.UserWhereInput={role:"CUSTOMER",...(query.status?{status:query.status}:{}),...(search?{OR:[{fullName:{contains:search}},{email:{contains:search}},{phone:{contains:search}}]}:{})};const skip=(query.page-1)*query.pageSize
- const[items,total]=await prisma.$transaction([prisma.user.findMany({where,skip,take:query.pageSize,orderBy:{createdAt:"desc"},select:{id:true,fullName:true,email:true,phone:true,status:true,emailVerifiedAt:true,lastLoginAt:true,createdAt:true,_count:{select:{serviceRequests:true}},serviceRequests:{select:{status:true},orderBy:{createdAt:"desc"},take:1}}}),prisma.user.count({where})])
+ const[items,total]=await prisma.$transaction([prisma.user.findMany({where,skip,take:query.pageSize,orderBy:{createdAt:"desc"},select:{id:true,fullName:true,email:true,phone:true,avatarUrl:true,status:true,emailVerifiedAt:true,lastLoginAt:true,createdAt:true,_count:{select:{serviceRequests:true}},serviceRequests:{select:{status:true},orderBy:{createdAt:"desc"},take:1}}}),prisma.user.count({where})])
  return{items:api(items.map((item)=>({...item,latestRequestStatus:item.serviceRequests[0]?.status??null,serviceRequests:undefined}))),pagination:{page:query.page,pageSize:query.pageSize,total,totalPages:Math.ceil(total/query.pageSize)}}
 }
 

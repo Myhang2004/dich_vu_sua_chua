@@ -1,4 +1,5 @@
 import {FinanceReport} from '../components/FinanceReport'
+import {TechnicianAvatar} from '../components/TechnicianAvatar'
 import {AssignmentJobsPanel} from '../components/AssignmentJobsPanel';
 import {RepairPaymentDialog} from '../components/RepairPaymentPanel';
 import {DispatchNotifications} from '../components/DispatchNotifications';
@@ -34,7 +35,6 @@ import {
 } from "@ant-design/icons";
 import {
   App,
-  Avatar,
   Button,
   Dropdown,
   Empty,
@@ -137,7 +137,7 @@ function InvitationCard({booking,working,onAccept,onReject}:{booking:Booking;wor
   </article>
 }
 
-export function TechnicianDashboardPage() {
+export function TechnicianDashboardPage({avatarUrl}: {avatarUrl?:string|null}) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
@@ -373,7 +373,7 @@ export function TechnicianDashboardPage() {
             }}
           >
             <button className={styles.user}>
-              <Avatar>{user?.fullName.charAt(0)}</Avatar>
+              <TechnicianAvatar avatarUrl={avatarUrl} name={user?.fullName} size={40}/>
               <span>
                 <strong>{user?.fullName}</strong>
                 <small>Kỹ thuật viên</small>
